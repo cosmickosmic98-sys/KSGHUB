@@ -1094,7 +1094,8 @@ CosmeticsTab:CreateDropdown({
         "Front Flip",
         "Flip",
         "WC26 Trophy Dribble",
-        "Rainbow Flick"
+        "Rainbow Flick",
+         "Rivalry Dribble"
     },
     CurrentOption = {
         "Float"
