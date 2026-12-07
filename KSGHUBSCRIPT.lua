@@ -1099,7 +1099,8 @@ CosmeticsTab:CreateDropdown({
          "Super Dodge",
          "Step Over",
          "The Marseille Turn",
-         "Special Rainbow Flick"
+         "Special Rainbow Flick",
+         "None"
     },
     CurrentOption = {
         "Float"
@@ -1139,7 +1140,8 @@ CosmeticsTab:CreateDropdown({
          "Stepover Out In",
          "Stepover In Out",
          "Elastico",
-         "Roulette"
+         "Roulette",
+         "None"
     },
     CurrentOption = {
         "Flair Spin"
