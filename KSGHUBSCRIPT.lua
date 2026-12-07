@@ -1095,7 +1095,11 @@ CosmeticsTab:CreateDropdown({
         "Flip",
         "WC26 Trophy Dribble",
         "Rainbow Flick",
-         "Rivalry Dribble"
+         "Rivalry Dribble",
+         "Super Dodge",
+         "Step Over",
+         "The Marseille Turn",
+         "Special Rainbow Flick"
     },
     CurrentOption = {
         "Float"
@@ -1128,7 +1132,14 @@ CosmeticsTab:CreateDropdown({
         "Heel to Ball Roll",
         "Juke",
         "Hocus Pocus",
-        "Portugal Chop"
+        "Portugal Chop",
+         "Snowboard Juke",
+         "La Croqueta",
+         "Ball Roll",
+         "Stepover Out In",
+         "Stepover In Out",
+         "Elastico",
+         "Roulette"
     },
     CurrentOption = {
         "Flair Spin"
