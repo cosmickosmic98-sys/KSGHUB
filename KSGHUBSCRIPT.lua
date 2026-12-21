@@ -1196,7 +1196,8 @@ CosmeticsTab:CreateDropdown({
         "Crimson Flame",
         "adidas Trionda Finals Pro Ball",
          "Reaper Ball",
-         "Halloween Pumpkin Ball"
+         "Halloween Pumpkin Ball",
+         "Cube"
     },
     CurrentOption = {
         "Snowball"
