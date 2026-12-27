@@ -10,8 +10,8 @@ local Window = Rayfield:CreateWindow({
     showIconOnly = true,
     theme = "default",
     configuration = {
-        autoSave = true,
-        autoLoad = true,
+        autoSave = false,
+        autoLoad = false,
         fileName = "KSG_HUB",
     },
 })
@@ -69,9 +69,9 @@ local function applyTheme(themeName, accentColor)
 end
 
 -- ============================================================
--- BRANDING + UKRYCIE PRZYCISKU MINIMALIZACJI
+-- BRANDING + USUWANIE KULKI MINIMALIZACJI
 -- ============================================================
-local function hideMinimizeBubble()
+local function destroyMinimizeBubble()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
@@ -79,25 +79,19 @@ local function hideMinimizeBubble()
                 local n = obj.Name:lower()
                 local hasText = obj:IsA("TextButton") and (obj.Text:lower():find("tap") or obj.Text:lower():find("show"))
                 if n:find("minimiz") or n:find("bubble") or n:find("pill") or hasText then
-                    pcall(function()
-                        obj.Visible = false
-                        obj.Active = false
-                    end)
+                    pcall(function() obj:Destroy() end)
                 end
             end
             if obj:IsA("Frame") then
                 local n = obj.Name:lower()
                 if n:find("minimiz") or n:find("bubble") or n:find("pill") then
-                    pcall(function() obj.Visible = false end)
+                    pcall(function() obj:Destroy() end)
                 end
             end
             if obj:IsA("TextLabel") then
                 local t = obj.Text:lower()
                 if t:find("rayfield") or t:find("tap to show") then
-                    pcall(function()
-                        obj.Text = ""
-                        obj.Visible = false
-                    end)
+                    pcall(function() obj:Destroy() end)
                 end
             end
         end
@@ -121,7 +115,35 @@ local function replaceBranding()
             end
         end
     end
-    hideMinimizeBubble()
+    destroyMinimizeBubble()
+end
+
+-- Nasłuch nowo tworzonych obiektów – natychmiast usuwaj kulkę minimalizacji
+local function watchMinimizeBubble()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        parent.DescendantAdded:Connect(function(obj)
+            task.defer(function()
+                if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                    local n = obj.Name:lower()
+                    local hasText = obj:IsA("TextButton") and (obj.Text:lower():find("tap") or obj.Text:lower():find("show"))
+                    if n:find("minimiz") or n:find("bubble") or n:find("pill") or hasText then
+                        pcall(function() obj:Destroy() end)
+                    end
+                elseif obj:IsA("Frame") then
+                    local n = obj.Name:lower()
+                    if n:find("minimiz") or n:find("bubble") or n:find("pill") then
+                        pcall(function() obj:Destroy() end)
+                    end
+                elseif obj:IsA("TextLabel") then
+                    local t = obj.Text:lower()
+                    if t:find("rayfield") or t:find("tap to show") then
+                        pcall(function() obj:Destroy() end)
+                    end
+                end
+            end)
+        end)
+    end
 end
 
 -- ============================================================
@@ -265,6 +287,10 @@ local ballThemeEnabled = false
 
 local cameraZoomEnabled = false
 local cameraZoomValue = 20
+
+-- Auto-load (zapisywany toggle)
+local autoLoadEnabled = false
+local lastConfigName = ""
 
 -- ============================================================
 -- FUNKCJE GRY
@@ -1035,34 +1061,14 @@ SettingsTab:CreateColorPicker({
 })
 
 -- ============================================================
--- CONFIG TAB (Gen2 + auto-load)
+-- CONFIG TAB (Configurations – Gen2)
 -- ============================================================
 local ConfigTab = Window:CreateTab({ name = "Config" })
-ConfigTab:CreateSection({ name = "Configuration Saving" })
+ConfigTab:CreateSection({ name = "Configurations" })
 
-local defaultSlots = { "Slot 1", "Slot 2", "Slot 3" }
-local selectedSlotName = defaultSlots[1]
 local configDropdown = nil
-local SLOT_FILE = "KSG_HUB_slots.json"
-
-local function saveSlotNames()
-    local ok, encoded = pcall(function() return HttpService:JSONEncode(defaultSlots) end)
-    if ok then pcall(function() writefile(SLOT_FILE, encoded) end) end
-end
-
-local function loadSlotNames()
-    local exists = false
-    pcall(function() exists = isfile(SLOT_FILE) end)
-    if not exists then return end
-    local ok, content = pcall(function() return readfile(SLOT_FILE) end)
-    if not ok then return end
-    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if decodeOk and type(data) == "table" then
-        for i = 1, 3 do
-            if data[i] then defaultSlots[i] = data[i] end
-        end
-    end
-end
+local configNameInput = nil
+local selectedConfigName = ""
 
 local function getConfigList()
     local list = {}
@@ -1073,9 +1079,7 @@ local function getConfigList()
         end
     end
     if #list == 0 then
-        for _, name in ipairs(defaultSlots) do
-            table.insert(list, name)
-        end
+        table.insert(list, "default")
     end
     return list
 end
@@ -1086,24 +1090,45 @@ local function refreshConfigDropdown()
     pcall(function() configDropdown:SetOptions(list) end)
 end
 
-loadSlotNames()
+local function ensureSelectedConfig()
+    if selectedConfigName == "" then
+        local list = getConfigList()
+        selectedConfigName = list[1] or "default"
+    end
+    return selectedConfigName
+end
 
 configDropdown = ConfigTab:CreateDropdown({
-    name = "Config Slot",
+    name = "Saved Configurations",
     options = getConfigList(),
-    value = selectedSlotName,
-    flag = "ConfigSlotDropdown",
+    value = getConfigList()[1],
+    flag = "SavedConfigurations",
     callback = function(selected)
-        selectedSlotName = selected
+        selectedConfigName = selected
+        pcall(function() Window:Load(selectedConfigName) end)
+        if configNameInput then
+            pcall(function() configNameInput:Set(selectedConfigName) end)
+        end
+    end,
+})
+
+configNameInput = ConfigTab:CreateInput({
+    name = "Configuration Name",
+    value = "",
+    placeholder = "e.g. PvP Loadout",
+    flag = "ConfigurationName",
+    callback = function(text)
+        -- przechowujemy tylko w stanie, zapis używa pola
     end,
 })
 
 ConfigTab:CreateButton({
-    name = "Save Config to Slot",
+    name = "Save",
     callback = function()
-        local ok, err = pcall(function() Window:Save(selectedSlotName) end)
+        local name = ensureSelectedConfig()
+        local ok, err = pcall(function() Window:Save(name) end)
         if ok then
-            print("[KSG HUB] Saved: " .. selectedSlotName)
+            print("[KSG HUB] Saved: " .. name)
             refreshConfigDropdown()
         else
             warn("[KSG HUB] Save failed: " .. tostring(err))
@@ -1112,11 +1137,12 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    name = "Load Config from Slot",
+    name = "Load",
     callback = function()
-        local ok, err = pcall(function() Window:Load(selectedSlotName) end)
+        local name = ensureSelectedConfig()
+        local ok, err = pcall(function() Window:Load(name) end)
         if ok then
-            print("[KSG HUB] Loaded: " .. selectedSlotName)
+            print("[KSG HUB] Loaded: " .. name)
         else
             warn("[KSG HUB] Load failed: " .. tostring(err))
         end
@@ -1124,11 +1150,12 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    name = "Delete Config from Slot",
+    name = "Delete",
     callback = function()
-        local ok, err = pcall(function() Window:DeleteConfig(selectedSlotName) end)
+        local name = ensureSelectedConfig()
+        local ok, err = pcall(function() Window:DeleteConfig(name) end)
         if ok then
-            print("[KSG HUB] Deleted: " .. selectedSlotName)
+            print("[KSG HUB] Deleted: " .. name)
             refreshConfigDropdown()
         else
             warn("[KSG HUB] Delete failed: " .. tostring(err))
@@ -1137,13 +1164,60 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    name = "Auto-Load on Start (toggle)",
+    name = "Reset to defaults",
     callback = function()
-        local ok, err = pcall(function() Window:Load(selectedSlotName) end)
-        if ok then
-            print("[KSG HUB] Auto-loaded: " .. selectedSlotName)
-        else
-            warn("[KSG HUB] Auto-load failed: " .. tostring(err))
+        pcall(function()
+            Window:Set("BallTP", false)
+            Window:Set("BallTrajectoryToggle", false)
+            Window:Set("WalkspeedToggle", false)
+            Window:Set("WalkspeedValue", "16")
+            Window:Set("JumpPowerToggle", false)
+            Window:Set("JumpPowerValue", "50")
+            Window:Set("CameraMaxZoomToggle", false)
+            Window:Set("CameraMaxZoomValue", "20")
+            Window:Set("HitboxToggle", false)
+            Window:Set("HitboxX", "4.521")
+            Window:Set("HitboxY", "5.73")
+            Window:Set("HitboxZ", "2.398")
+            Window:Set("HitboxTransparency", "1")
+            Window:Set("TackleHitboxToggle", false)
+            Window:Set("TackleHitboxX", "2.57")
+            Window:Set("TackleHitboxY", "5.73")
+            Window:Set("TackleHitboxZ", "2.064")
+            Window:Set("TackleHitboxTransparency", "1")
+            Window:Set("HomeGoalHitboxToggle", false)
+            Window:Set("HomeGoalHitboxX", "31.327")
+            Window:Set("HomeGoalHitboxY", "11.278")
+            Window:Set("HomeGoalHitboxZ", "8.289")
+            Window:Set("HomeGoalTransparency", "1")
+            Window:Set("AwayGoalHitboxToggle", false)
+            Window:Set("AwayGoalHitboxX", "31.327")
+            Window:Set("AwayGoalHitboxY", "11.278")
+            Window:Set("AwayGoalHitboxZ", "8.289")
+            Window:Set("AwayGoalTransparency", "1")
+            Window:Set("DribblesToggle", false)
+            Window:Set("DribbleDropdown", "Float")
+            Window:Set("SideDribblesToggle", false)
+            Window:Set("SideDribbleDropdown", "Flair Spin")
+            Window:Set("BallThemeToggle", false)
+            Window:Set("BallThemeDropdown", "Snowball")
+            Window:Set("DisableAllNotifications", false)
+            Window:Set("ThemeDropdown", "Default")
+            Window:Set("AccentColor", Color3.fromRGB(120, 122, 135))
+        end)
+        print("[KSG HUB] Reset to defaults")
+    end,
+})
+
+ConfigTab:CreateToggle({
+    name = "Auto-Load Config",
+    value = false,
+    flag = "AutoLoadConfig",
+    callback = function(value)
+        autoLoadEnabled = value
+        if value then
+            local name = ensureSelectedConfig()
+            pcall(function() Window:Load(name) end)
         end
     end,
 })
@@ -1160,52 +1234,32 @@ AboutTab:CreateText({
 })
 
 -- ============================================================
--- POST-UI + AUTO-LOAD + UKRYWANIE PRZYCISKU MINIMALIZACJI
+-- POST-UI
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
     applyTheme(currentTheme, nil)
-    -- auto-load domyślnego slota po starcie
-    pcall(function() Window:Load(selectedSlotName) end)
+    -- wczytaj Auto-Load z configu (jeśli zapisany)
+    pcall(function()
+        local flagVal = Window:Get("AutoLoadConfig")
+        if flagVal == true then
+            autoLoadEnabled = true
+            local name = ensureSelectedConfig()
+            pcall(function() Window:Load(name) end)
+        end
+    end)
 end)
 
 task.spawn(function()
     while true do
-        task.wait(1)
+        task.wait(2)
         replaceBranding()
-        hideMinimizeBubble()
     end
 end)
 
--- Ukryj czarny przycisk po kliknięciu w przycisk zwijania okna
-local function hookMinimizeButton()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-                local n = obj.Name:lower()
-                if n:find("minimiz") or n:find("close") or n:find("collapse") then
-                    if not obj:GetAttribute("KSG_MinHooked") then
-                        obj:SetAttribute("KSG_MinHooked", true)
-                        obj.MouseButton1Click:Connect(function()
-                            task.defer(function()
-                                task.wait(0.2)
-                                hideMinimizeBubble()
-                            end)
-                        end)
-                    end
-                end
-            end
-        end
-    end
-end
-
-task.defer(function()
-    task.wait(1)
-    hookMinimizeButton()
-end)
+watchMinimizeBubble()
 
 -- ============================================================
 -- HEARTBEAT
