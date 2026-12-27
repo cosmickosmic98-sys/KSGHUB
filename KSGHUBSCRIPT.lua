@@ -113,14 +113,13 @@ local originalTackleHitboxTransparency = nil
 -- BALL TRAJECTORY SYSTEM
 
 local function findTrajectoryFootball()
-    local misc = workspace:FindFirstChild("Misc")
-
-    if not misc then
-        return nil
+    -- Szuka piłki rekurencyjnie w całym workspace (obsługuje Stadium @ losowe ID itp.)
+    local function isFootball(obj)
+        return obj:IsA("BasePart") and obj.Name:match("^Football") ~= nil
     end
 
-    for _, obj in ipairs(misc:GetChildren()) do
-        if obj:IsA("BasePart") and obj.Name:match("^Football") then
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if isFootball(obj) then
             return obj
         end
     end
@@ -479,20 +478,63 @@ local function updateAwayGoalHitbox()
     end
 end
 
+-- ============================================================
+-- NOWA, ODPORNA FUNKCJA SZUKANIA PIŁKI
+-- Przeszukuje cały Workspace rekurencyjnie (Stadium @ losowe ID,
+-- Misc, cokolwiek innego). Nie zależy od dokładnej nazwy kontenera.
+-- ============================================================
 local function getFootball()
-    local misc = workspace:FindFirstChild("Misc")
-
-    if not misc then
-        return nil
+    local function isFootball(obj)
+        return (obj:IsA("BasePart") or obj:IsA("Model"))
+            and obj.Name:match("^Football") ~= nil
     end
 
-    for _, obj in ipairs(misc:GetChildren()) do
-        if obj.Name:match("^Football") then
-            return obj
+    -- Szybka ścieżka: Misc (jeśli nadal istnieje)
+    local misc = workspace:FindFirstChild("Misc")
+    if misc then
+        for _, obj in ipairs(misc:GetChildren()) do
+            if isFootball(obj) then
+                return obj
+            end
         end
     end
 
-    return nil
+    -- Szybka ścieżka: wszystkie Stadium @ ... w Workspace
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj.Name:match("^Stadium") then
+            for _, desc in ipairs(obj:GetDescendants()) do
+                if isFootball(desc) then
+                    return desc
+                end
+            end
+        end
+    end
+
+    -- Fallback: rekurencyjnie cały Workspace (z limitem głębokości)
+    local function search(container, depth)
+        if depth > 6 then
+            return nil
+        end
+
+        for _, obj in ipairs(container:GetChildren()) do
+            if obj:IsA("Camera") or obj:IsA("Terrain") then
+                continue
+            end
+
+            if isFootball(obj) then
+                return obj
+            end
+
+            local found = search(obj, depth + 1)
+            if found then
+                return found
+            end
+        end
+
+        return nil
+    end
+
+    return search(workspace, 0)
 end
 
 local function teleportFootball()
