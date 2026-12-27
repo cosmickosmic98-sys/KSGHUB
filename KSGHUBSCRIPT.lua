@@ -10,8 +10,8 @@ local Window = Rayfield:CreateWindow({
     showIconOnly = true,
     theme = "default",
     configuration = {
-        autoSave = false,
-        autoLoad = false,
+        autoSave = true,
+        autoLoad = true,
         fileName = "KSG_HUB",
     },
 })
@@ -46,7 +46,7 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME SYSTEM (AccentColor + gotowe motywy)
+-- THEME SYSTEM
 -- ============================================================
 local currentTheme = "default"
 local currentAccent = nil
@@ -69,8 +69,41 @@ local function applyTheme(themeName, accentColor)
 end
 
 -- ============================================================
--- BRANDING
+-- BRANDING + UKRYCIE PRZYCISKU MINIMALIZACJI
 -- ============================================================
+local function hideMinimizeBubble()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                local n = obj.Name:lower()
+                local hasText = obj:IsA("TextButton") and (obj.Text:lower():find("tap") or obj.Text:lower():find("show"))
+                if n:find("minimiz") or n:find("bubble") or n:find("pill") or hasText then
+                    pcall(function()
+                        obj.Visible = false
+                        obj.Active = false
+                    end)
+                end
+            end
+            if obj:IsA("Frame") then
+                local n = obj.Name:lower()
+                if n:find("minimiz") or n:find("bubble") or n:find("pill") then
+                    pcall(function() obj.Visible = false end)
+                end
+            end
+            if obj:IsA("TextLabel") then
+                local t = obj.Text:lower()
+                if t:find("rayfield") or t:find("tap to show") then
+                    pcall(function()
+                        obj.Text = ""
+                        obj.Visible = false
+                    end)
+                end
+            end
+        end
+    end
+end
+
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -86,14 +119,9 @@ local function replaceBranding()
                     end
                 end)
             end
-            if obj:IsA("Frame") or obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
-                local n = obj.Name:lower()
-                if n:find("rayfield") and not n:find("main") and not n:find("window") then
-                    pcall(function() obj.Visible = false end)
-                end
-            end
         end
     end
+    hideMinimizeBubble()
 end
 
 -- ============================================================
@@ -246,21 +274,15 @@ local function clearTrajectoryLine()
 end
 
 local function updateDribble()
-    if dribbleEnabled then
-        player:SetAttribute("EquippedDribble", selectedDribble)
-    end
+    if dribbleEnabled then player:SetAttribute("EquippedDribble", selectedDribble) end
 end
 
 local function updateSideDribble()
-    if sideDribbleEnabled then
-        player:SetAttribute("EquippedSideDribble", selectedSideDribble)
-    end
+    if sideDribbleEnabled then player:SetAttribute("EquippedSideDribble", selectedSideDribble) end
 end
 
 local function updateBallTheme()
-    if ballThemeEnabled then
-        player:SetAttribute("EquippedBallTheme", selectedBallTheme)
-    end
+    if ballThemeEnabled then player:SetAttribute("EquippedBallTheme", selectedBallTheme) end
 end
 
 local function updateHitbox()
@@ -1013,7 +1035,7 @@ SettingsTab:CreateColorPicker({
 })
 
 -- ============================================================
--- CONFIG TAB (natywny system Gen2)
+-- CONFIG TAB (Gen2 + auto-load)
 -- ============================================================
 local ConfigTab = Window:CreateTab({ name = "Config" })
 ConfigTab:CreateSection({ name = "Configuration Saving" })
@@ -1021,6 +1043,26 @@ ConfigTab:CreateSection({ name = "Configuration Saving" })
 local defaultSlots = { "Slot 1", "Slot 2", "Slot 3" }
 local selectedSlotName = defaultSlots[1]
 local configDropdown = nil
+local SLOT_FILE = "KSG_HUB_slots.json"
+
+local function saveSlotNames()
+    local ok, encoded = pcall(function() return HttpService:JSONEncode(defaultSlots) end)
+    if ok then pcall(function() writefile(SLOT_FILE, encoded) end) end
+end
+
+local function loadSlotNames()
+    local exists = false
+    pcall(function() exists = isfile(SLOT_FILE) end)
+    if not exists then return end
+    local ok, content = pcall(function() return readfile(SLOT_FILE) end)
+    if not ok then return end
+    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
+    if decodeOk and type(data) == "table" then
+        for i = 1, 3 do
+            if data[i] then defaultSlots[i] = data[i] end
+        end
+    end
+end
 
 local function getConfigList()
     local list = {}
@@ -1043,6 +1085,8 @@ local function refreshConfigDropdown()
     local list = getConfigList()
     pcall(function() configDropdown:SetOptions(list) end)
 end
+
+loadSlotNames()
 
 configDropdown = ConfigTab:CreateDropdown({
     name = "Config Slot",
@@ -1092,6 +1136,18 @@ ConfigTab:CreateButton({
     end,
 })
 
+ConfigTab:CreateButton({
+    name = "Auto-Load on Start (toggle)",
+    callback = function()
+        local ok, err = pcall(function() Window:Load(selectedSlotName) end)
+        if ok then
+            print("[KSG HUB] Auto-loaded: " .. selectedSlotName)
+        else
+            warn("[KSG HUB] Auto-load failed: " .. tostring(err))
+        end
+    end,
+})
+
 -- ============================================================
 -- ABOUT TAB
 -- ============================================================
@@ -1104,20 +1160,51 @@ AboutTab:CreateText({
 })
 
 -- ============================================================
--- POST-UI
+-- POST-UI + AUTO-LOAD + UKRYWANIE PRZYCISKU MINIMALIZACJI
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
     applyTheme(currentTheme, nil)
+    -- auto-load domyślnego slota po starcie
+    pcall(function() Window:Load(selectedSlotName) end)
 end)
 
 task.spawn(function()
     while true do
-        task.wait(2)
+        task.wait(1)
         replaceBranding()
+        hideMinimizeBubble()
     end
+end)
+
+-- Ukryj czarny przycisk po kliknięciu w przycisk zwijania okna
+local function hookMinimizeButton()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                local n = obj.Name:lower()
+                if n:find("minimiz") or n:find("close") or n:find("collapse") then
+                    if not obj:GetAttribute("KSG_MinHooked") then
+                        obj:SetAttribute("KSG_MinHooked", true)
+                        obj.MouseButton1Click:Connect(function()
+                            task.defer(function()
+                                task.wait(0.2)
+                                hideMinimizeBubble()
+                            end)
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+task.defer(function()
+    task.wait(1)
+    hookMinimizeButton()
 end)
 
 -- ============================================================
