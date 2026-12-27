@@ -14,7 +14,7 @@ local Window = Rayfield:CreateWindow({
    DisableBuildWarnings = true,
 
    ConfigurationSaving = {
-      Enabled = true,
+      Enabled = false,
       FolderName = "LazixRobloxx",
       FileName = "Ksg script"
    },
@@ -38,6 +38,337 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+
+-- ============================================================
+-- CONFIG SYSTEM (własny, trwały, 3 sloty)
+-- ============================================================
+local CONFIG_FOLDER = "KSG_HUB"
+local CONFIG_SLOTS = 3
+
+local function ensureFolder()
+    if isfolder and not isfolder(CONFIG_FOLDER) then
+        makefolder(CONFIG_FOLDER)
+    end
+end
+
+local function getConfigPath(slot)
+    return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
+end
+
+-- Zbiera aktualne ustawienia do tabeli
+local function collectConfig()
+    return {
+        -- Ball TP
+        ballTPEnabled = ballTPEnabled,
+        ballTPKeybind = ballTPKeybind and ballTPKeybind.Name or "LeftControl",
+
+        -- Ball Trajectory
+        ballTrajectoryEnabled = ballTrajectoryEnabled,
+
+        -- Walkspeed
+        walkSpeedEnabled = walkSpeedEnabled,
+        walkSpeedValue = walkSpeedValue,
+
+        -- JumpPower
+        jumpPowerEnabled = jumpPowerEnabled,
+        jumpPowerValue = jumpPowerValue,
+
+        -- Camera
+        cameraZoomEnabled = cameraZoomEnabled,
+        cameraZoomValue = cameraZoomValue,
+
+        -- Hitbox
+        hitboxEnabled = hitboxEnabled,
+        hitboxX = hitboxX,
+        hitboxY = hitboxY,
+        hitboxZ = hitboxZ,
+        hitboxTransparency = hitboxTransparency,
+
+        -- Tackle Hitbox
+        tackleHitboxEnabled = tackleHitboxEnabled,
+        tackleHitboxX = tackleHitboxX,
+        tackleHitboxY = tackleHitboxY,
+        tackleHitboxZ = tackleHitboxZ,
+        tackleHitboxTransparency = tackleHitboxTransparency,
+
+        -- Goal Hitboxes
+        homeGoalHitboxEnabled = homeGoalHitboxEnabled,
+        homeGoalHitboxX = homeGoalHitboxX,
+        homeGoalHitboxY = homeGoalHitboxY,
+        homeGoalHitboxZ = homeGoalHitboxZ,
+        homeGoalTransparency = homeGoalTransparency,
+
+        awayGoalHitboxEnabled = awayGoalHitboxEnabled,
+        awayGoalHitboxX = awayGoalHitboxX,
+        awayGoalHitboxY = awayGoalHitboxY,
+        awayGoalHitboxZ = awayGoalHitboxZ,
+        awayGoalTransparency = awayGoalTransparency,
+
+        -- Cosmetics
+        dribbleEnabled = dribbleEnabled,
+        selectedDribble = selectedDribble,
+        sideDribbleEnabled = sideDribbleEnabled,
+        selectedSideDribble = selectedSideDribble,
+        ballThemeEnabled = ballThemeEnabled,
+        selectedBallTheme = selectedBallTheme,
+    }
+end
+
+-- Nakłada konfigurację z tabeli i odświeża wszystko
+local function applyConfig(cfg)
+    if type(cfg) ~= "table" then
+        return
+    end
+
+    -- Ball TP
+    if cfg.ballTPEnabled ~= nil then
+        ballTPEnabled = cfg.ballTPEnabled
+    end
+    if cfg.ballTPKeybind then
+        local ok, key = pcall(function()
+            return Enum.KeyCode[cfg.ballTPKeybind]
+        end)
+        if ok and key then
+            ballTPKeybind = key
+        end
+    end
+
+    -- Ball Trajectory
+    if cfg.ballTrajectoryEnabled ~= nil then
+        ballTrajectoryEnabled = cfg.ballTrajectoryEnabled
+        if not ballTrajectoryEnabled then
+            clearTrajectoryLine()
+        end
+    end
+
+    -- Walkspeed
+    if cfg.walkSpeedEnabled ~= nil then
+        walkSpeedEnabled = cfg.walkSpeedEnabled
+    end
+    if cfg.walkSpeedValue ~= nil then
+        walkSpeedValue = cfg.walkSpeedValue
+    end
+    updateWalkSpeed()
+
+    -- JumpPower
+    if cfg.jumpPowerEnabled ~= nil then
+        jumpPowerEnabled = cfg.jumpPowerEnabled
+    end
+    if cfg.jumpPowerValue ~= nil then
+        jumpPowerValue = cfg.jumpPowerValue
+    end
+    updateJumpPower()
+
+    -- Camera
+    if cfg.cameraZoomEnabled ~= nil then
+        cameraZoomEnabled = cfg.cameraZoomEnabled
+    end
+    if cfg.cameraZoomValue ~= nil then
+        cameraZoomValue = cfg.cameraZoomValue
+    end
+    updateCameraMaxZoomDistance()
+
+    -- Hitbox
+    if cfg.hitboxEnabled ~= nil then hitboxEnabled = cfg.hitboxEnabled end
+    if cfg.hitboxX ~= nil then hitboxX = cfg.hitboxX end
+    if cfg.hitboxY ~= nil then hitboxY = cfg.hitboxY end
+    if cfg.hitboxZ ~= nil then hitboxZ = cfg.hitboxZ end
+    if cfg.hitboxTransparency ~= nil then hitboxTransparency = cfg.hitboxTransparency end
+    updateHitbox()
+
+    -- Tackle Hitbox
+    if cfg.tackleHitboxEnabled ~= nil then tackleHitboxEnabled = cfg.tackleHitboxEnabled end
+    if cfg.tackleHitboxX ~= nil then tackleHitboxX = cfg.tackleHitboxX end
+    if cfg.tackleHitboxY ~= nil then tackleHitboxY = cfg.tackleHitboxY end
+    if cfg.tackleHitboxZ ~= nil then tackleHitboxZ = cfg.tackleHitboxZ end
+    if cfg.tackleHitboxTransparency ~= nil then tackleHitboxTransparency = cfg.tackleHitboxTransparency end
+    updateTackleHitbox()
+
+    -- Home Goal
+    if cfg.homeGoalHitboxEnabled ~= nil then homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled end
+    if cfg.homeGoalHitboxX ~= nil then homeGoalHitboxX = cfg.homeGoalHitboxX end
+    if cfg.homeGoalHitboxY ~= nil then homeGoalHitboxY = cfg.homeGoalHitboxY end
+    if cfg.homeGoalHitboxZ ~= nil then homeGoalHitboxZ = cfg.homeGoalHitboxZ end
+    if cfg.homeGoalTransparency ~= nil then homeGoalTransparency = cfg.homeGoalTransparency end
+    updateHomeGoalHitbox()
+
+    -- Away Goal
+    if cfg.awayGoalHitboxEnabled ~= nil then awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled end
+    if cfg.awayGoalHitboxX ~= nil then awayGoalHitboxX = cfg.awayGoalHitboxX end
+    if cfg.awayGoalHitboxY ~= nil then awayGoalHitboxY = cfg.awayGoalHitboxY end
+    if cfg.awayGoalHitboxZ ~= nil then awayGoalHitboxZ = cfg.awayGoalHitboxZ end
+    if cfg.awayGoalTransparency ~= nil then awayGoalTransparency = cfg.awayGoalTransparency end
+    updateAwayGoalHitbox()
+
+    -- Cosmetics
+    if cfg.dribbleEnabled ~= nil then dribbleEnabled = cfg.dribbleEnabled end
+    if cfg.selectedDribble ~= nil then selectedDribble = cfg.selectedDribble end
+    updateDribble()
+
+    if cfg.sideDribbleEnabled ~= nil then sideDribbleEnabled = cfg.sideDribbleEnabled end
+    if cfg.selectedSideDribble ~= nil then selectedSideDribble = cfg.selectedSideDribble end
+    updateSideDribble()
+
+    if cfg.ballThemeEnabled ~= nil then ballThemeEnabled = cfg.ballThemeEnabled end
+    if cfg.selectedBallTheme ~= nil then selectedBallTheme = cfg.selectedBallTheme end
+    updateBallTheme()
+
+    -- Odśwież UI (Rayfield ma flagi; ustawiamy je przez Setf/Refresh)
+    if Rayfield.SetFlags then
+        pcall(function()
+            Rayfield:SetFlags({
+                BallTP = ballTPEnabled,
+                BallTrajectoryToggle = ballTrajectoryEnabled,
+                WalkspeedToggle = walkSpeedEnabled,
+                WalkspeedValue = tostring(walkSpeedValue),
+                JumpPowerToggle = jumpPowerEnabled,
+                JumpPowerValue = tostring(jumpPowerValue),
+                CameraMaxZoomToggle = cameraZoomEnabled,
+                CameraMaxZoomValue = tostring(cameraZoomValue),
+                HitboxToggle = hitboxEnabled,
+                HitboxX = tostring(hitboxX),
+                HitboxY = tostring(hitboxY),
+                HitboxZ = tostring(hitboxZ),
+                HitboxTransparency = tostring(hitboxTransparency),
+                TackleHitboxToggle = tackleHitboxEnabled,
+                TackleHitboxX = tostring(tackleHitboxX),
+                TackleHitboxY = tostring(tackleHitboxY),
+                TackleHitboxZ = tostring(tackleHitboxZ),
+                TackleHitboxTransparency = tostring(tackleHitboxTransparency),
+                HomeGoalHitboxToggle = homeGoalHitboxEnabled,
+                HomeGoalHitboxX = tostring(homeGoalHitboxX),
+                HomeGoalHitboxY = tostring(homeGoalHitboxY),
+                HomeGoalHitboxZ = tostring(homeGoalHitboxZ),
+                HomeGoalTransparency = tostring(homeGoalTransparency),
+                AwayGoalHitboxToggle = awayGoalHitboxEnabled,
+                AwayGoalHitboxX = tostring(awayGoalHitboxX),
+                AwayGoalHitboxY = tostring(awayGoalHitboxY),
+                AwayGoalHitboxZ = tostring(awayGoalHitboxZ),
+                AwayGoalTransparency = tostring(awayGoalTransparency),
+                DribblesToggle = dribbleEnabled,
+                DribbleDropdown = {selectedDribble},
+                SideDribblesToggle = sideDribbleEnabled,
+                SideDribbleDropdown = {selectedSideDribble},
+                BallThemeToggle = ballThemeEnabled,
+                BallThemeDropdown = {selectedBallTheme},
+            })
+        end)
+    end
+end
+
+-- Zapis do slota
+local function saveConfigSlot(slot, name)
+    ensureFolder()
+
+    local data = {
+        name = name or ("Config " .. tostring(slot)),
+        savedAt = os.date("%Y-%m-%d %H:%M:%S"),
+        settings = collectConfig()
+    }
+
+    local ok, encoded = pcall(function()
+        return game:GetService("HttpService"):JSONEncode(data)
+    end)
+
+    if not ok then
+        return false, "Błąd kodowania JSON"
+    end
+
+    local writeOk, writeErr = pcall(function()
+        writefile(getConfigPath(slot), encoded)
+    end)
+
+    if not writeOk then
+        return false, "Błąd zapisu pliku: " .. tostring(writeErr)
+    end
+
+    return true, "Zapisano: " .. data.name
+end
+
+-- Odczyt slota
+local function loadConfigSlot(slot)
+    ensureFolder()
+
+    local path = getConfigPath(slot)
+
+    if not isfile or not isfile(path) then
+        return false, "Brak zapisanej konfiguracji w slocie " .. tostring(slot)
+    end
+
+    local ok, content = pcall(function()
+        return readfile(path)
+    end)
+
+    if not ok then
+        return false, "Błąd odczytu pliku"
+    end
+
+    local decodeOk, data = pcall(function()
+        return game:GetService("HttpService"):JSONDecode(content)
+    end)
+
+    if not decodeOk or type(data) ~= "table" then
+        return false, "Uszkodzony plik konfiguracji"
+    end
+
+    applyConfig(data.settings or data)
+
+    return true, "Wczytano: " .. tostring(data.name or ("Slot " .. slot))
+end
+
+-- Usuwanie slota
+local function deleteConfigSlot(slot)
+    ensureFolder()
+
+    local path = getConfigPath(slot)
+
+    if not isfile or not isfile(path) then
+        return false, "Slot jest pusty"
+    end
+
+    local ok, err = pcall(function()
+        delfile(path)
+    end)
+
+    if not ok then
+        return false, "Błąd usuwania: " .. tostring(err)
+    end
+
+    return true, "Usunięto slot " .. tostring(slot)
+end
+
+-- Info o slocie
+local function getConfigSlotInfo(slot)
+    ensureFolder()
+
+    local path = getConfigPath(slot)
+
+    if not isfile or not isfile(path) then
+        return nil
+    end
+
+    local ok, content = pcall(function()
+        return readfile(path)
+    end)
+
+    if not ok then
+        return nil
+    end
+
+    local decodeOk, data = pcall(function()
+        return game:GetService("HttpService"):JSONDecode(content)
+    end)
+
+    if not decodeOk or type(data) ~= "table" then
+        return nil
+    end
+
+    return data
+end
+
+-- ============================================================
+-- RESZTA SKRYPTU (z poprawionym getFootball)
+-- ============================================================
 
 -- Walkspeed Settings
 local walkSpeedEnabled = false
@@ -113,7 +444,6 @@ local originalTackleHitboxTransparency = nil
 -- BALL TRAJECTORY SYSTEM
 
 local function findTrajectoryFootball()
-    -- Szuka piłki rekurencyjnie w całym workspace (obsługuje Stadium @ losowe ID itp.)
     local function isFootball(obj)
         return obj:IsA("BasePart") and obj.Name:match("^Football") ~= nil
     end
@@ -478,18 +808,13 @@ local function updateAwayGoalHitbox()
     end
 end
 
--- ============================================================
--- NOWA, ODPORNA FUNKCJA SZUKANIA PIŁKI
--- Przeszukuje cały Workspace rekurencyjnie (Stadium @ losowe ID,
--- Misc, cokolwiek innego). Nie zależy od dokładnej nazwy kontenera.
--- ============================================================
+-- ODPORNA FUNKCJA SZUKANIA PIŁKI
 local function getFootball()
     local function isFootball(obj)
         return (obj:IsA("BasePart") or obj:IsA("Model"))
             and obj.Name:match("^Football") ~= nil
     end
 
-    -- Szybka ścieżka: Misc (jeśli nadal istnieje)
     local misc = workspace:FindFirstChild("Misc")
     if misc then
         for _, obj in ipairs(misc:GetChildren()) do
@@ -499,7 +824,6 @@ local function getFootball()
         end
     end
 
-    -- Szybka ścieżka: wszystkie Stadium @ ... w Workspace
     for _, obj in ipairs(workspace:GetChildren()) do
         if obj.Name:match("^Stadium") then
             for _, desc in ipairs(obj:GetDescendants()) do
@@ -510,7 +834,6 @@ local function getFootball()
         end
     end
 
-    -- Fallback: rekurencyjnie cały Workspace (z limitem głębokości)
     local function search(container, depth)
         if depth > 6 then
             return nil
@@ -680,6 +1003,10 @@ player.CharacterAdded:Connect(function(character)
     updateAwayGoalHitbox()
 end)
 
+-- ============================================================
+-- UI
+-- ============================================================
+
 -- Misc Tab
 local MiscTab = Window:CreateTab("Misc", "list")
 
@@ -699,7 +1026,7 @@ local BallTPKeybind = MiscTab:CreateKeybind({
     CurrentKeybind = "LeftControl",
     HoldToInteract = false,
     Flag = "BallTPKeybind",
-    Callback = function()
+    Callback = function(key)
         if ballTPEnabled then
             teleportFootball()
         end
@@ -1115,7 +1442,6 @@ HitboxTab:CreateInput({
 -- Cosmetics Tab
 local CosmeticsTab = Window:CreateTab("Cosmetics", "palette")
 
--- Dribbles
 local DribblesSection = CosmeticsTab:CreateSection("Dribbles")
 
 CosmeticsTab:CreateToggle({
@@ -1162,7 +1488,6 @@ CosmeticsTab:CreateDropdown({
     end,
 })
 
--- Side Dribbles
 local SideDribblesSection = CosmeticsTab:CreateSection("Side Dribbles")
 
 CosmeticsTab:CreateToggle({
@@ -1204,7 +1529,6 @@ CosmeticsTab:CreateDropdown({
     end,
 })
 
--- Ball Themes
 local BallThemesSection = CosmeticsTab:CreateSection("Ball Themes")
 
 CosmeticsTab:CreateToggle({
@@ -1282,38 +1606,131 @@ CosmeticsTab:CreateDropdown({
 
 -- Settings Tab
 local SettingsTab = Window:CreateTab("Settings", "settings")
-
 local Section = SettingsTab:CreateSection("Settings")
 
--- Config Tab
+-- ============================================================
+-- CONFIG TAB (NOWY, DZIAŁAJĄCY)
+-- ============================================================
 local ConfigTab = Window:CreateTab("Config", "save")
+local ConfigSection = ConfigTab:CreateSection("Zapis konfiguracji")
 
-local ConfigSection = ConfigTab:CreateSection("Configuration")
+-- Wybór slota
+local selectedSlot = 1
 
+ConfigTab:CreateDropdown({
+    Name = "Slot konfiguracji",
+    Options = {"1", "2", "3"},
+    CurrentOption = {"1"},
+    MultipleOptions = false,
+    Flag = "ConfigSlotDropdown",
+    Callback = function(Options)
+        selectedSlot = tonumber(Options[1]) or 1
+    end,
+})
+
+-- Nazwa konfiguracji
+local configName = "Moja konfiguracja"
+
+ConfigTab:CreateInput({
+    Name = "Nazwa konfiguracji",
+    CurrentValue = configName,
+    PlaceholderText = "Moja konfiguracja",
+    RemoveTextAfterFocusLost = false,
+    Flag = "ConfigNameInput",
+    Callback = function(Text)
+        if Text and Text ~= "" then
+            configName = Text
+        end
+    end,
+})
+
+-- Status
+local statusLabel = nil
+
+local function setStatus(text)
+    if statusLabel and statusLabel.Set then
+        pcall(function()
+            statusLabel:Set(text)
+        end)
+    end
+    print("[KSG HUB Config] " .. tostring(text))
+end
+
+-- Przyciski
 ConfigTab:CreateButton({
-    Name = "Save Config",
+    Name = "Zapisz konfigurację do slota",
     Callback = function()
-        Rayfield:SaveConfiguration()
+        local ok, msg = saveConfigSlot(selectedSlot, configName)
+        setStatus(msg)
+        if ok then
+            Rayfield:Notify({
+                Title = "KSG HUB",
+                Content = msg,
+                Duration = 3,
+            })
+        else
+            Rayfield:Notify({
+                Title = "KSG HUB - Błąd",
+                Content = msg,
+                Duration = 3,
+            })
+        end
     end,
 })
 
 ConfigTab:CreateButton({
-    Name = "Load Config",
+    Name = "Wczytaj konfigurację ze slota",
     Callback = function()
-        Rayfield:LoadConfiguration()
+        local ok, msg = loadConfigSlot(selectedSlot)
+        setStatus(msg)
+        Rayfield:Notify({
+            Title = "KSG HUB",
+            Content = msg,
+            Duration = 3,
+        })
     end,
 })
 
 ConfigTab:CreateButton({
-    Name = "Delete Config",
+    Name = "Usuń konfigurację ze slota",
     Callback = function()
-        Rayfield:DeleteConfiguration()
+        local ok, msg = deleteConfigSlot(selectedSlot)
+        setStatus(msg)
+        Rayfield:Notify({
+            Title = "KSG HUB",
+            Content = msg,
+            Duration = 3,
+        })
+    end,
+})
+
+ConfigTab:CreateButton({
+    Name = "Info o slocie",
+    Callback = function()
+        local info = getConfigSlotInfo(selectedSlot)
+        if info then
+            local msg = "Slot " .. selectedSlot .. ": " .. tostring(info.name)
+                .. " | zapisano: " .. tostring(info.savedAt)
+            setStatus(msg)
+            Rayfield:Notify({
+                Title = "KSG HUB - Info",
+                Content = msg,
+                Duration = 4,
+            })
+        else
+            local msg = "Slot " .. selectedSlot .. " jest pusty"
+            setStatus(msg)
+            Rayfield:Notify({
+                Title = "KSG HUB - Info",
+                Content = msg,
+                Duration = 3,
+            })
+        end
     end,
 })
 
 -- About Tab
 local AboutTab = Window:CreateTab("About", "info")
-
 local Section = AboutTab:CreateSection("About")
 
 AboutTab:CreateParagraph({
@@ -1360,5 +1777,3 @@ RunService.Heartbeat:Connect(function()
 
     end
 end)
-
-Rayfield:LoadConfiguration()
