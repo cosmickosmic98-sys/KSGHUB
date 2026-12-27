@@ -260,7 +260,7 @@ local cameraZoomValue = 20
 local autoLoadEnabled = false
 
 -- ============================================================
--- STATS (puste = nie nadpisuj, ping z pola ms)
+-- STATS (dowolny tekst, puste = nie ruszaj, bazowo "-")
 -- ============================================================
 local statsEnabled = false
 local statSaves = nil
@@ -268,7 +268,7 @@ local statTackles = nil
 local statAssists = nil
 local statGoals = nil
 local statPoints = nil
-local statPingMs = nil
+local statPing = nil
 
 local function getGameGui()
     local pg = player:FindFirstChild("PlayerGui")
@@ -302,18 +302,17 @@ local function applyStats()
         if label:IsA("TextLabel") then
             local n = label.Name
             if n == "SavesColumnLabel" and statSaves ~= nil then
-                label.Text = tostring(statSaves)
+                label.Text = statSaves
             elseif n == "TacklesColumnLabel" and statTackles ~= nil then
-                label.Text = tostring(statTackles)
+                label.Text = statTackles
             elseif n == "AssistsColumnLabel" and statAssists ~= nil then
-                label.Text = tostring(statAssists)
+                label.Text = statAssists
             elseif n == "GoalsColumnLabel" and statGoals ~= nil then
-                label.Text = tostring(statGoals)
+                label.Text = statGoals
             elseif n == "PointsColumnLabel" and statPoints ~= nil then
-                label.Text = tostring(statPoints)
-            elseif (n == "Ping" or n:lower():find("ping")) and statPingMs ~= nil then
-                local pingSeconds = statPingMs / 1000
-                label.Text = string.format("%.3f", pingSeconds)
+                label.Text = statPoints
+            elseif (n == "Ping" or n:lower():find("ping")) and statPing ~= nil then
+                label.Text = statPing
             end
         end
     end
@@ -1050,7 +1049,7 @@ CosmeticsTab:CreateDropdown({
 })
 
 -- ============================================================
--- STATS TAB
+-- STATS TAB (dowolny tekst, bazowo "-")
 -- ============================================================
 local StatsTab = Window:CreateTab({ name = "Stats" })
 StatsTab:CreateSection({ name = "Stats Override" })
@@ -1070,13 +1069,10 @@ StatsTab:CreateToggle({
 StatsTab:CreateInput({
     name = "Saves",
     value = "",
-    numeric = true,
-    min = 0, max = 1000000,
     flag = "StatSaves",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statSaves = math.floor(v)
+        if value ~= "" then
+            statSaves = value
         else
             statSaves = nil
         end
@@ -1087,13 +1083,10 @@ StatsTab:CreateInput({
 StatsTab:CreateInput({
     name = "Tackles",
     value = "",
-    numeric = true,
-    min = 0, max = 1000000,
     flag = "StatTackles",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statTackles = math.floor(v)
+        if value ~= "" then
+            statTackles = value
         else
             statTackles = nil
         end
@@ -1104,13 +1097,10 @@ StatsTab:CreateInput({
 StatsTab:CreateInput({
     name = "Assists",
     value = "",
-    numeric = true,
-    min = 0, max = 1000000,
     flag = "StatAssists",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statAssists = math.floor(v)
+        if value ~= "" then
+            statAssists = value
         else
             statAssists = nil
         end
@@ -1121,13 +1111,10 @@ StatsTab:CreateInput({
 StatsTab:CreateInput({
     name = "Goals",
     value = "",
-    numeric = true,
-    min = 0, max = 1000000,
     flag = "StatGoals",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statGoals = math.floor(v)
+        if value ~= "" then
+            statGoals = value
         else
             statGoals = nil
         end
@@ -1138,13 +1125,10 @@ StatsTab:CreateInput({
 StatsTab:CreateInput({
     name = "Points",
     value = "",
-    numeric = true,
-    min = 0, max = 1000000,
     flag = "StatPoints",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statPoints = math.floor(v)
+        if value ~= "" then
+            statPoints = value
         else
             statPoints = nil
         end
@@ -1153,17 +1137,14 @@ StatsTab:CreateInput({
 })
 
 StatsTab:CreateInput({
-    name = "Ping (ms)",
+    name = "Ping",
     value = "",
-    numeric = true,
-    min = 0, max = 100000,
-    flag = "StatPingMs",
+    flag = "StatPing",
     callback = function(value)
-        local v = tonumber(value)
-        if v then
-            statPingMs = math.floor(v)
+        if value ~= "" then
+            statPing = value
         else
-            statPingMs = nil
+            statPing = nil
         end
         if statsEnabled then applyStats() end
     end,
@@ -1356,7 +1337,7 @@ ConfigTab:CreateButton({
             Window:Set("StatAssists", "")
             Window:Set("StatGoals", "")
             Window:Set("StatPoints", "")
-            Window:Set("StatPingMs", "")
+            Window:Set("StatPing", "")
         end)
         print("[KSG HUB] Reset to defaults")
     end,
