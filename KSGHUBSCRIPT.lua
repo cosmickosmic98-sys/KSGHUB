@@ -260,15 +260,15 @@ local cameraZoomValue = 20
 local autoLoadEnabled = false
 
 -- ============================================================
--- STATS (dokładne ścieżki)
+-- STATS (puste = nie nadpisuj, ping z pola ms)
 -- ============================================================
 local statsEnabled = false
-local statSaves = 0
-local statTackles = 0
-local statAssists = 0
-local statGoals = 0
-local statPoints = 0
-local statPingMs = 22
+local statSaves = nil
+local statTackles = nil
+local statAssists = nil
+local statGoals = nil
+local statPoints = nil
+local statPingMs = nil
 
 local function getGameGui()
     local pg = player:FindFirstChild("PlayerGui")
@@ -298,27 +298,22 @@ local function applyStats()
     local entry = getLeaderboardEntry()
     if not entry then return end
 
-    local pingAttr = player:GetAttribute("Ping")
-    local pingValue = tonumber(pingAttr)
-    if pingValue == nil then
-        pingValue = statPingMs / 1000
-    end
-
     for _, label in ipairs(entry:GetDescendants()) do
         if label:IsA("TextLabel") then
             local n = label.Name
-            if n == "SavesColumnLabel" then
+            if n == "SavesColumnLabel" and statSaves ~= nil then
                 label.Text = tostring(statSaves)
-            elseif n == "TacklesColumnLabel" then
+            elseif n == "TacklesColumnLabel" and statTackles ~= nil then
                 label.Text = tostring(statTackles)
-            elseif n == "AssistsColumnLabel" then
+            elseif n == "AssistsColumnLabel" and statAssists ~= nil then
                 label.Text = tostring(statAssists)
-            elseif n == "GoalsColumnLabel" then
+            elseif n == "GoalsColumnLabel" and statGoals ~= nil then
                 label.Text = tostring(statGoals)
-            elseif n == "PointsColumnLabel" then
+            elseif n == "PointsColumnLabel" and statPoints ~= nil then
                 label.Text = tostring(statPoints)
-            elseif n == "Ping" or n:lower():find("ping") then
-                label.Text = string.format("%.3f", pingValue)
+            elseif (n == "Ping" or n:lower():find("ping")) and statPingMs ~= nil then
+                local pingSeconds = statPingMs / 1000
+                label.Text = string.format("%.3f", pingSeconds)
             end
         end
     end
@@ -1055,7 +1050,7 @@ CosmeticsTab:CreateDropdown({
 })
 
 -- ============================================================
--- STATS TAB (przed Settings i About)
+-- STATS TAB
 -- ============================================================
 local StatsTab = Window:CreateTab({ name = "Stats" })
 StatsTab:CreateSection({ name = "Stats Override" })
@@ -1074,7 +1069,7 @@ StatsTab:CreateToggle({
 
 StatsTab:CreateInput({
     name = "Saves",
-    value = tostring(statSaves),
+    value = "",
     numeric = true,
     min = 0, max = 1000000,
     flag = "StatSaves",
@@ -1082,14 +1077,16 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statSaves = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statSaves = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
 StatsTab:CreateInput({
     name = "Tackles",
-    value = tostring(statTackles),
+    value = "",
     numeric = true,
     min = 0, max = 1000000,
     flag = "StatTackles",
@@ -1097,14 +1094,16 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statTackles = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statTackles = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
 StatsTab:CreateInput({
     name = "Assists",
-    value = tostring(statAssists),
+    value = "",
     numeric = true,
     min = 0, max = 1000000,
     flag = "StatAssists",
@@ -1112,14 +1111,16 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statAssists = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statAssists = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
 StatsTab:CreateInput({
     name = "Goals",
-    value = tostring(statGoals),
+    value = "",
     numeric = true,
     min = 0, max = 1000000,
     flag = "StatGoals",
@@ -1127,14 +1128,16 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statGoals = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statGoals = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
 StatsTab:CreateInput({
     name = "Points",
-    value = tostring(statPoints),
+    value = "",
     numeric = true,
     min = 0, max = 1000000,
     flag = "StatPoints",
@@ -1142,14 +1145,16 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statPoints = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statPoints = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
 StatsTab:CreateInput({
     name = "Ping (ms)",
-    value = tostring(statPingMs),
+    value = "",
     numeric = true,
     min = 0, max = 100000,
     flag = "StatPingMs",
@@ -1157,8 +1162,10 @@ StatsTab:CreateInput({
         local v = tonumber(value)
         if v then
             statPingMs = math.floor(v)
-            if statsEnabled then applyStats() end
+        else
+            statPingMs = nil
         end
+        if statsEnabled then applyStats() end
     end,
 })
 
@@ -1344,12 +1351,12 @@ ConfigTab:CreateButton({
             Window:Set("ThemeDropdown", "Default")
             Window:Set("AccentColor", Color3.fromRGB(120, 122, 135))
             Window:Set("StatsOverrideToggle", false)
-            Window:Set("StatSaves", "0")
-            Window:Set("StatTackles", "0")
-            Window:Set("StatAssists", "0")
-            Window:Set("StatGoals", "0")
-            Window:Set("StatPoints", "0")
-            Window:Set("StatPingMs", "22")
+            Window:Set("StatSaves", "")
+            Window:Set("StatTackles", "")
+            Window:Set("StatAssists", "")
+            Window:Set("StatGoals", "")
+            Window:Set("StatPoints", "")
+            Window:Set("StatPingMs", "")
         end)
         print("[KSG HUB] Reset to defaults")
     end,
