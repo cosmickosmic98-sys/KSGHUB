@@ -62,39 +62,68 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM
+-- THEME / COLOR SYSTEM (działa na elementach UI)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local function applyTheme(themeName, customHex)
-    if themeName and themeName ~= "" then
-        pcall(function() Rayfield:SetTheme(themeName) end)
+local THEME_ACCENTS = {
+    Gray       = Color3.fromRGB(120, 122, 135),
+    Amethyst   = Color3.fromRGB(138, 43, 226),
+    Ocean      = Color3.fromRGB(0, 119, 255),
+    Emerald    = Color3.fromRGB(0, 180, 120),
+    Crimson    = Color3.fromRGB(220, 40, 60),
+    Sunset     = Color3.fromRGB(255, 120, 40),
+    Rose       = Color3.fromRGB(255, 80, 140),
+    Midnight   = Color3.fromRGB(60, 60, 120),
+    Forest     = Color3.fromRGB(40, 140, 60),
+    Gold       = Color3.fromRGB(220, 180, 40),
+    Ice        = Color3.fromRGB(120, 220, 255),
+    Monochrome = Color3.fromRGB(160, 160, 160),
+    Lavender   = Color3.fromRGB(180, 140, 255),
+    Neon       = Color3.fromRGB(0, 255, 180),
+    Dark       = Color3.fromRGB(70, 70, 70),
+}
+
+local function getAccent()
+    if currentCustomColor ~= "" then
+        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
+        if ok and c then return c end
     end
-    if customHex and customHex ~= "" then
-        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
-        if ok and color then
-            pcall(function()
-                if Rayfield.ModifyTheme then
-                    Rayfield:ModifyTheme({
-                        { "Accent", color },
-                        { "AccentDark", color:Lerp(Color3.new(0,0,0), 0.35) },
-                        { "AccentLight", color:Lerp(Color3.new(1,1,1), 0.35) },
-                    })
-                else
-                    Rayfield:SetTheme({
-                        Accent = color,
-                        AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
-                        AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
-                    })
+    return THEME_ACCENTS[currentThemeName] or THEME_ACCENTS.Gray
+end
+
+local function applyThemeToUI()
+    local accent = getAccent()
+    if currentThemeName and currentThemeName ~= "" then
+        pcall(function() Rayfield:SetTheme(currentThemeName) end)
+    end
+    pcall(function()
+        if Rayfield.ModifyTheme then
+            Rayfield:ModifyTheme({
+                { "Accent", accent },
+                { "AccentDark", accent:Lerp(Color3.new(0,0,0), 0.35) },
+                { "AccentLight", accent:Lerp(Color3.new(1,1,1), 0.35) },
+            })
+        end
+    end)
+
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                local isAccent = false
+                pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+                if isAccent and obj.BackgroundColor3 then
+                    pcall(function() obj.BackgroundColor3 = accent end)
                 end
-            end)
+            end
         end
     end
 end
 
 -- ============================================================
--- WINDOW RESIZE + BRANDING CLEANUP
+-- RESIZE ZA KRAWĘDŹ (bez góry) – brak widocznego uchwytu
 -- ============================================================
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
@@ -127,6 +156,56 @@ local function applyWindowSize(w, h)
     end
 end
 
+-- Niewidoczne strefy resize: lewa, prawa, dolna (góra wyłączona)
+local resizeStripsInstalled = false
+local function installEdgeResize()
+    if resizeStripsInstalled then return end
+    local frame = findMainFrame()
+    if not frame then return end
+    resizeStripsInstalled = true
+
+    local stripThickness = 6
+    local sides = {
+        { name = "LeftEdge",  size = UDim2.new(0, stripThickness, 1, 0), pos = UDim2.new(0, 0, 0, 0), dirX = -1, dirY = 0 },
+        { name = "RightEdge", size = UDim2.new(0, stripThickness, 1, 0), pos = UDim2.new(1, -stripThickness, 0, 0), dirX = 1, dirY = 0 },
+        { name = "BottomEdge",size = UDim2.new(1, 0, 0, stripThickness), pos = UDim2.new(0, 0, 1, -stripThickness), dirX = 0, dirY = 1 },
+    }
+
+    for _, s in ipairs(sides) do
+        local strip = Instance.new("Frame")
+        strip.Name = "KSG_" .. s.name
+        strip.Size = s.size
+        strip.Position = s.pos
+        strip.BackgroundTransparency = 1
+        strip.Active = true
+        strip.Parent = frame
+
+        local dragging = false
+        local startMouse, startSize
+
+        strip.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                startMouse = input.Position
+                startSize = frame.AbsoluteSize
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - startMouse
+                local newW = startSize.X + delta.X * s.dirX
+                local newH = startSize.Y + delta.Y * s.dirY
+                applyWindowSize(newW, newH)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end)
+    end
+end
+
 local function stripButtonPlaceholders()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -141,44 +220,6 @@ local function stripButtonPlaceholders()
     end
 end
 
-local function attachResizeHandle()
-    local frame = findMainFrame()
-    if not frame then return end
-    local handle = Instance.new("TextButton")
-    handle.Name = "KSGResizeHandle"
-    handle.Size = UDim2.new(0, 18, 0, 18)
-    handle.Position = UDim2.new(1, -18, 1, -18)
-    handle.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
-    handle.BackgroundTransparency = 0.3
-    handle.BorderSizePixel = 0
-    handle.Text = "◢"
-    handle.TextColor3 = Color3.fromRGB(220, 220, 230)
-    handle.TextSize = 14
-    handle.AutoButtonColor = false
-    handle.Parent = frame
-
-    local dragging = false
-    local startMouse, startSize
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            startMouse = input.Position
-            startSize = frame.AbsoluteSize
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - startMouse
-            applyWindowSize(startSize.X + delta.X, startSize.Y + delta.Y)
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-end
-
 -- ============================================================
 -- CONFIG SYSTEM
 -- ============================================================
@@ -186,6 +227,7 @@ local CONFIG_FOLDER = "KSG_HUB"
 local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
 local selectedSlot = 1
 local configName = "My Config"
+local slotDropdownRef = nil
 
 local function ensureFolder()
     if isfolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
@@ -502,7 +544,27 @@ local function applyConfig(cfg)
     end
     if cfg.currentThemeName ~= nil then currentThemeName = cfg.currentThemeName end
     if cfg.currentCustomColor ~= nil then currentCustomColor = cfg.currentCustomColor end
-    applyTheme(currentThemeName, currentCustomColor)
+    applyThemeToUI()
+end
+
+-- odświeżanie nazwy slota w dropdownie Rayfielda (na bieżąco)
+local function refreshSlotDropdown()
+    if slotDropdownRef then
+        pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
+    end
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                pcall(function()
+                    if obj.Text == "Slot 1" or obj.Text == "Slot 2" or obj.Text == "Slot 3"
+                    or obj.Text == slotNames[1] or obj.Text == slotNames[2] or obj.Text == slotNames[3] then
+                        obj.Text = slotNames[selectedSlot]
+                    end
+                end)
+            end
+        end
+    end
 end
 
 local function saveConfigSlot(slot, name)
@@ -517,6 +579,7 @@ local function saveConfigSlot(slot, name)
     local writeOk, writeErr = pcall(function() writefile(getConfigPath(slot), encoded) end)
     if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
     slotNames[slot] = data.name
+    refreshSlotDropdown()
     return true, "Saved: " .. data.name
 end
 
@@ -530,6 +593,7 @@ local function loadConfigSlot(slot)
     if not decodeOk or type(data) ~= "table" then return false, "Corrupted config file" end
     applyConfig(data.settings or data)
     if data.name then slotNames[slot] = data.name end
+    refreshSlotDropdown()
     return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
 end
 
@@ -540,6 +604,7 @@ local function deleteConfigSlot(slot)
     local ok, err = pcall(function() delfile(path) end)
     if not ok then return false, "Delete failed: " .. tostring(err) end
     slotNames[slot] = "Slot " .. tostring(slot)
+    refreshSlotDropdown()
     return true, "Deleted slot " .. tostring(slot)
 end
 
@@ -707,104 +772,59 @@ local MiscTab = Window:CreateTab("Misc", "list")
 local Section = MiscTab:CreateSection("Ball TP")
 
 MiscTab:CreateToggle({
-    Name = "Ball TP",
-    CurrentValue = false,
-    Flag = "BallTP",
+    Name = "Ball TP", CurrentValue = false, Flag = "BallTP",
     Callback = function(Value) ballTPEnabled = Value end,
 })
 
 MiscTab:CreateKeybind({
-    Name = "Ball TP Keybind",
-    CurrentKeybind = "LeftControl",
-    HoldToInteract = false,
-    Flag = "BallTPKeybind",
-    Callback = function()
-        if ballTPEnabled then teleportFootball() end
-    end,
+    Name = "Ball TP Keybind", CurrentKeybind = "LeftControl", HoldToInteract = false, Flag = "BallTPKeybind",
+    Callback = function() if ballTPEnabled then teleportFootball() end end,
 })
 
 local BallTrajectorySection = MiscTab:CreateSection("Ball Trajectory")
 
 MiscTab:CreateToggle({
-    Name = "Ball Trajectory",
-    CurrentValue = false,
-    Flag = "BallTrajectoryToggle",
-    Callback = function(Value)
-        ballTrajectoryEnabled = Value
-        if not Value then clearTrajectoryLine() end
-    end,
+    Name = "Ball Trajectory", CurrentValue = false, Flag = "BallTrajectoryToggle",
+    Callback = function(Value) ballTrajectoryEnabled = Value; if not Value then clearTrajectoryLine() end end,
 })
 
 local WalkspeedSection = MiscTab:CreateSection("Walkspeed")
 
 MiscTab:CreateToggle({
-    Name = "Walkspeed",
-    CurrentValue = false,
-    Flag = "WalkspeedToggle",
-    Callback = function(Value)
-        walkSpeedEnabled = Value
-        updateWalkSpeed()
-    end,
+    Name = "Walkspeed", CurrentValue = false, Flag = "WalkspeedToggle",
+    Callback = function(Value) walkSpeedEnabled = Value; updateWalkSpeed() end,
 })
 
 MiscTab:CreateInput({
-    Name = "Walkspeed Value",
-    CurrentValue = tostring(walkSpeedValue),
-    PlaceholderText = "16",
-    RemoveTextAfterFocusLost = false,
-    Flag = "WalkspeedValue",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then walkSpeedValue = value; updateWalkSpeed() end
-    end,
+    Name = "Walkspeed Value", CurrentValue = tostring(walkSpeedValue), PlaceholderText = "16",
+    RemoveTextAfterFocusLost = false, Flag = "WalkspeedValue",
+    Callback = function(Text) local value = tonumber(Text); if value then walkSpeedValue = value; updateWalkSpeed() end end,
 })
 
 local Section = MiscTab:CreateSection("JumpPower")
 
 MiscTab:CreateToggle({
-    Name = "JumpPower",
-    CurrentValue = false,
-    Flag = "JumpPowerToggle",
-    Callback = function(Value)
-        jumpPowerEnabled = Value
-        updateJumpPower()
-    end,
+    Name = "JumpPower", CurrentValue = false, Flag = "JumpPowerToggle",
+    Callback = function(Value) jumpPowerEnabled = Value; updateJumpPower() end,
 })
 
 MiscTab:CreateInput({
-    Name = "JumpPower Value",
-    CurrentValue = tostring(jumpPowerValue),
-    PlaceholderText = "50",
-    RemoveTextAfterFocusLost = false,
-    Flag = "JumpPowerValue",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then jumpPowerValue = value; updateJumpPower() end
-    end,
+    Name = "JumpPower Value", CurrentValue = tostring(jumpPowerValue), PlaceholderText = "50",
+    RemoveTextAfterFocusLost = false, Flag = "JumpPowerValue",
+    Callback = function(Text) local value = tonumber(Text); if value then jumpPowerValue = value; updateJumpPower() end end,
 })
 
 local CameraZoomSection = MiscTab:CreateSection("Camera Zoom")
 
 MiscTab:CreateToggle({
-    Name = "Camera Max Zoom",
-    CurrentValue = false,
-    Flag = "CameraMaxZoomToggle",
-    Callback = function(Value)
-        cameraZoomEnabled = Value
-        updateCameraMaxZoomDistance()
-    end,
+    Name = "Camera Max Zoom", CurrentValue = false, Flag = "CameraMaxZoomToggle",
+    Callback = function(Value) cameraZoomEnabled = Value; updateCameraMaxZoomDistance() end,
 })
 
 MiscTab:CreateInput({
-    Name = "Camera Max Zoom Distance",
-    CurrentValue = tostring(cameraZoomValue),
-    PlaceholderText = "20",
-    RemoveTextAfterFocusLost = false,
-    Flag = "CameraMaxZoomValue",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value and value >= 0 then cameraZoomValue = value; updateCameraMaxZoomDistance() end
-    end,
+    Name = "Camera Max Zoom Distance", CurrentValue = tostring(cameraZoomValue), PlaceholderText = "20",
+    RemoveTextAfterFocusLost = false, Flag = "CameraMaxZoomValue",
+    Callback = function(Text) local value = tonumber(Text); if value and value >= 0 then cameraZoomValue = value; updateCameraMaxZoomDistance() end end,
 })
 
 local HitboxTab = Window:CreateTab("Hitbox", "box")
@@ -836,10 +856,7 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
    Name = "Hitbox Transparency", CurrentValue = tostring(hitboxTransparency), PlaceholderText = "1",
    RemoveTextAfterFocusLost = false, Flag = "HitboxTransparency",
-   Callback = function(Text)
-      local v = tonumber(Text)
-      if v and v >= 0 and v <= 1 then hitboxTransparency = v; updateHitbox() end
-   end,
+   Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then hitboxTransparency = v; updateHitbox() end end,
 })
 
 local TackleSection = HitboxTab:CreateSection("TackleHitbox")
@@ -870,10 +887,7 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
    Name = "TackleHitbox Transparency", CurrentValue = tostring(tackleHitboxTransparency), PlaceholderText = "1",
    RemoveTextAfterFocusLost = false, Flag = "TackleHitboxTransparency",
-   Callback = function(Text)
-      local v = tonumber(Text)
-      if v and v >= 0 and v <= 1 then tackleHitboxTransparency = v; updateTackleHitbox() end
-   end,
+   Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then tackleHitboxTransparency = v; updateTackleHitbox() end end,
 })
 
 local HomeGoalSection = HitboxTab:CreateSection("Home Goal Hitbox")
@@ -904,10 +918,7 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     Name = "Home Goal Transparency", CurrentValue = tostring(homeGoalTransparency), PlaceholderText = "1",
     RemoveTextAfterFocusLost = false, Flag = "HomeGoalTransparency",
-    Callback = function(Text)
-        local v = tonumber(Text)
-        if v and v >= 0 and v <= 1 then homeGoalTransparency = v; updateHomeGoalHitbox() end
-    end,
+    Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then homeGoalTransparency = v; updateHomeGoalHitbox() end end,
 })
 
 local AwayGoalSection = HitboxTab:CreateSection("Away Goal Hitbox")
@@ -938,10 +949,7 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     Name = "Away Goal Transparency", CurrentValue = tostring(awayGoalTransparency), PlaceholderText = "1",
     RemoveTextAfterFocusLost = false, Flag = "AwayGoalTransparency",
-    Callback = function(Text)
-        local v = tonumber(Text)
-        if v and v >= 0 and v <= 1 then awayGoalTransparency = v; updateAwayGoalHitbox() end
-    end,
+    Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then awayGoalTransparency = v; updateAwayGoalHitbox() end end,
 })
 
 local CosmeticsTab = Window:CreateTab("Cosmetics", "palette")
@@ -1032,7 +1040,7 @@ SettingsTab:CreateDropdown({
     Callback = function(Options)
         currentThemeName = Options[1]
         currentCustomColor = ""
-        applyTheme(currentThemeName, "")
+        applyThemeToUI()
     end,
 })
 
@@ -1042,7 +1050,7 @@ SettingsTab:CreateInput({
     Callback = function(Text)
         if Text and Text ~= "" then
             currentCustomColor = Text
-            applyTheme(currentThemeName, Text)
+            applyThemeToUI()
         end
     end,
 })
@@ -1052,7 +1060,7 @@ local ConfigSection = ConfigTab:CreateSection("Configuration Saving")
 
 loadSlotNames()
 
-ConfigTab:CreateDropdown({
+slotDropdownRef = ConfigTab:CreateDropdown({
     Name = "Config Slot",
     Options = { slotNames[1], slotNames[2], slotNames[3] },
     CurrentOption = { slotNames[1] },
@@ -1127,8 +1135,8 @@ AboutTab:CreateParagraph({
 task.defer(function()
     task.wait(0.5)
     stripButtonPlaceholders()
-    attachResizeHandle()
-    applyTheme(currentThemeName, currentCustomColor)
+    installEdgeResize()
+    applyThemeToUI()
 end)
 
 task.spawn(function()
