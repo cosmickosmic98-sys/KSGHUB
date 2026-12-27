@@ -62,35 +62,41 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (bezpośrednie przemalowanie UI)
+-- THEME / COLOR SYSTEM (pełne palety, gotowe kolory)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local THEME_COLORS = {
-    Gray       = { accent = Color3.fromRGB(120, 122, 135), bg = Color3.fromRGB(32, 33, 40), panel = Color3.fromRGB(42, 43, 52), text = Color3.fromRGB(235, 235, 240) },
-    Amethyst   = { accent = Color3.fromRGB(138, 43, 226), bg = Color3.fromRGB(26, 22, 40), panel = Color3.fromRGB(38, 32, 58), text = Color3.fromRGB(240, 235, 255) },
-    Ocean      = { accent = Color3.fromRGB(0, 119, 255), bg = Color3.fromRGB(18, 28, 44), panel = Color3.fromRGB(26, 40, 62), text = Color3.fromRGB(230, 240, 255) },
-    Emerald    = { accent = Color3.fromRGB(0, 180, 120), bg = Color3.fromRGB(16, 32, 26), panel = Color3.fromRGB(24, 46, 38), text = Color3.fromRGB(225, 250, 240) },
-    Crimson    = { accent = Color3.fromRGB(220, 40, 60), bg = Color3.fromRGB(36, 18, 22), panel = Color3.fromRGB(52, 26, 32), text = Color3.fromRGB(255, 230, 235) },
-    Sunset     = { accent = Color3.fromRGB(255, 120, 40), bg = Color3.fromRGB(40, 26, 16), panel = Color3.fromRGB(58, 38, 22), text = Color3.fromRGB(255, 240, 225) },
-    Rose       = { accent = Color3.fromRGB(255, 80, 140), bg = Color3.fromRGB(40, 18, 28), panel = Color3.fromRGB(58, 26, 40), text = Color3.fromRGB(255, 230, 240) },
-    Midnight   = { accent = Color3.fromRGB(60, 60, 120), bg = Color3.fromRGB(14, 14, 26), panel = Color3.fromRGB(22, 22, 40), text = Color3.fromRGB(225, 225, 245) },
-    Forest     = { accent = Color3.fromRGB(40, 140, 60), bg = Color3.fromRGB(16, 28, 18), panel = Color3.fromRGB(24, 40, 28), text = Color3.fromRGB(225, 245, 230) },
-    Gold       = { accent = Color3.fromRGB(220, 180, 40), bg = Color3.fromRGB(34, 28, 14), panel = Color3.fromRGB(50, 42, 22), text = Color3.fromRGB(255, 245, 220) },
-    Ice        = { accent = Color3.fromRGB(120, 220, 255), bg = Color3.fromRGB(16, 28, 36), panel = Color3.fromRGB(24, 42, 54), text = Color3.fromRGB(230, 250, 255) },
-    Monochrome = { accent = Color3.fromRGB(160, 160, 160), bg = Color3.fromRGB(24, 24, 24), panel = Color3.fromRGB(36, 36, 36), text = Color3.fromRGB(235, 235, 235) },
-    Lavender   = { accent = Color3.fromRGB(180, 140, 255), bg = Color3.fromRGB(28, 24, 40), panel = Color3.fromRGB(40, 34, 58), text = Color3.fromRGB(245, 240, 255) },
-    Neon       = { accent = Color3.fromRGB(0, 255, 180), bg = Color3.fromRGB(10, 24, 20), panel = Color3.fromRGB(16, 36, 30), text = Color3.fromRGB(220, 255, 245) },
-    Dark       = { accent = Color3.fromRGB(70, 70, 70), bg = Color3.fromRGB(10, 10, 10), panel = Color3.fromRGB(20, 20, 20), text = Color3.fromRGB(220, 220, 220) },
+local THEMES = {
+    Gray       = { bg = Color3.fromRGB(26, 27, 34), panel = Color3.fromRGB(36, 37, 46), button = Color3.fromRGB(48, 49, 60), accent = Color3.fromRGB(120, 122, 135), text = Color3.fromRGB(235, 235, 240) },
+    Amethyst   = { bg = Color3.fromRGB(24, 18, 44), panel = Color3.fromRGB(36, 28, 62), button = Color3.fromRGB(52, 40, 86), accent = Color3.fromRGB(138, 43, 226), text = Color3.fromRGB(240, 235, 255) },
+    Ocean      = { bg = Color3.fromRGB(14, 24, 40), panel = Color3.fromRGB(22, 36, 58), button = Color3.fromRGB(32, 52, 82), accent = Color3.fromRGB(0, 119, 255), text = Color3.fromRGB(230, 240, 255) },
+    Emerald    = { bg = Color3.fromRGB(12, 28, 22), panel = Color3.fromRGB(20, 42, 34), button = Color3.fromRGB(30, 60, 48), accent = Color3.fromRGB(0, 180, 120), text = Color3.fromRGB(225, 250, 240) },
+    Crimson    = { bg = Color3.fromRGB(32, 14, 18), panel = Color3.fromRGB(48, 22, 28), button = Color3.fromRGB(68, 30, 38), accent = Color3.fromRGB(220, 40, 60), text = Color3.fromRGB(255, 230, 235) },
+    Sunset     = { bg = Color3.fromRGB(36, 22, 12), panel = Color3.fromRGB(54, 34, 18), button = Color3.fromRGB(76, 48, 26), accent = Color3.fromRGB(255, 120, 40), text = Color3.fromRGB(255, 240, 225) },
+    Rose       = { bg = Color3.fromRGB(36, 14, 24), panel = Color3.fromRGB(54, 22, 36), button = Color3.fromRGB(76, 30, 50), accent = Color3.fromRGB(255, 80, 140), text = Color3.fromRGB(255, 230, 240) },
+    Midnight   = { bg = Color3.fromRGB(10, 10, 22), panel = Color3.fromRGB(18, 18, 36), button = Color3.fromRGB(28, 28, 52), accent = Color3.fromRGB(60, 60, 120), text = Color3.fromRGB(225, 225, 245) },
+    Forest     = { bg = Color3.fromRGB(12, 24, 14), panel = Color3.fromRGB(20, 36, 24), button = Color3.fromRGB(30, 52, 36), accent = Color3.fromRGB(40, 140, 60), text = Color3.fromRGB(225, 245, 230) },
+    Gold       = { bg = Color3.fromRGB(30, 24, 10), panel = Color3.fromRGB(46, 38, 18), button = Color3.fromRGB(66, 54, 26), accent = Color3.fromRGB(220, 180, 40), text = Color3.fromRGB(255, 245, 220) },
+    Ice        = { bg = Color3.fromRGB(12, 24, 32), panel = Color3.fromRGB(20, 38, 50), button = Color3.fromRGB(30, 54, 70), accent = Color3.fromRGB(120, 220, 255), text = Color3.fromRGB(230, 250, 255) },
+    Monochrome = { bg = Color3.fromRGB(20, 20, 20), panel = Color3.fromRGB(32, 32, 32), button = Color3.fromRGB(44, 44, 44), accent = Color3.fromRGB(160, 160, 160), text = Color3.fromRGB(235, 235, 235) },
+    Lavender   = { bg = Color3.fromRGB(38, 34, 58), panel = Color3.fromRGB(52, 46, 78), button = Color3.fromRGB(70, 62, 104), accent = Color3.fromRGB(200, 160, 255), text = Color3.fromRGB(245, 240, 255) },
+    Neon       = { bg = Color3.fromRGB(8, 20, 16), panel = Color3.fromRGB(14, 32, 26), button = Color3.fromRGB(22, 48, 40), accent = Color3.fromRGB(0, 255, 180), text = Color3.fromRGB(220, 255, 245) },
+    Dark       = { bg = Color3.fromRGB(8, 8, 8), panel = Color3.fromRGB(18, 18, 18), button = Color3.fromRGB(28, 28, 28), accent = Color3.fromRGB(70, 70, 70), text = Color3.fromRGB(220, 220, 220) },
 }
 
 local function currentPalette()
-    local t = THEME_COLORS[currentThemeName] or THEME_COLORS.Gray
+    local t = THEMES[currentThemeName] or THEMES.Gray
     if currentCustomColor ~= "" then
         local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
         if ok and c then
-            return { accent = c, bg = Color3.fromRGB(20,20,24), panel = Color3.fromRGB(32,32,38), text = Color3.fromRGB(240,240,245) }
+            return {
+                bg = Color3.fromRGB(20, 20, 24),
+                panel = Color3.fromRGB(32, 32, 38),
+                button = Color3.fromRGB(44, 44, 52),
+                accent = c,
+                text = Color3.fromRGB(240, 240, 245)
+            }
         end
     end
     return t
@@ -101,19 +107,18 @@ local function applyThemeToUI()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
-                -- główne tło
-            end
             if obj:IsA("Frame") then
                 local n = obj.Name:lower()
                 if n:find("main") or n:find("root") or n:find("container") then
                     pcall(function() obj.BackgroundColor3 = p.bg end)
                 elseif n:find("tab") or n:find("section") or n:find("element") then
                     pcall(function() obj.BackgroundColor3 = p.panel end)
+                elseif n:find("button") or n:find("btn") then
+                    pcall(function() obj.BackgroundColor3 = p.button end)
                 end
             elseif obj:IsA("TextButton") then
                 if obj.BackgroundTransparency < 1 then
-                    pcall(function() obj.BackgroundColor3 = p.panel end)
+                    pcall(function() obj.BackgroundColor3 = p.button end)
                 end
                 pcall(function() obj.TextColor3 = p.text end)
                 local isAccent = false
@@ -132,7 +137,6 @@ local function applyThemeToUI()
             end
         end
     end
-    -- dodatkowo Rayfield (jeśli zna nazwę)
     if currentThemeName and currentThemeName ~= "" then
         pcall(function() Rayfield:SetTheme(currentThemeName) end)
     end
@@ -244,9 +248,14 @@ local function replaceBranding()
                     if obj.Text == "button" then
                         obj.Text = ""
                     elseif obj.Text:lower():find("rayfield") then
-                        obj.Text = (obj.Text:gsub("[Rr]ayfield[%s%w]*", "Rafa"))
+                        obj.Text = "Rafa"
                     end
                 end)
+            elseif obj.Name:lower():find("rayfield") and not obj:IsA("ScreenGui") then
+                -- ukryj obiekty z nazwą Rayfield (np. "Rayfield UI" w osobnym kontenerze)
+                if obj:IsA("TextLabel") then
+                    pcall(function() obj.Text = "Rafa" end)
+                end
             end
         end
     end
@@ -519,8 +528,9 @@ end
 
 local function applyConfig(cfg)
     if type(cfg) ~= "table" then return end
+    -- wczytujemy tylko te pola, które są w pliku (bez "or" z poprzednią wartością!)
     if cfg.ballTPEnabled ~= nil then ballTPEnabled = cfg.ballTPEnabled end
-    if cfg.ballTPKeybind then
+    if cfg.ballTPKeybind ~= nil then
         local ok, key = pcall(function() return Enum.KeyCode[cfg.ballTPKeybind] end)
         if ok and key then ballTPKeybind = key end
     end
@@ -579,7 +589,6 @@ local function applyConfig(cfg)
     applyThemeToUI()
 end
 
--- odświeżanie nazwy slota w dropdownie (na bieżąco)
 local function refreshSlotDropdown()
     if slotDropdownRef then
         pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
