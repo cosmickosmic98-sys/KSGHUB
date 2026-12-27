@@ -268,7 +268,7 @@ local statTackles = 0
 local statAssists = 0
 local statGoals = 0
 local statPoints = 0
-local statPingMs = 22 -- wartość w ms (wpisujesz 22, ustawia 0.022)
+local statPingMs = 22
 
 local function getGameGui()
     local pg = player:FindFirstChild("PlayerGui")
@@ -289,17 +289,14 @@ local function applyStats()
     local gg = getGameGui()
     if not gg then return end
 
-    -- Saves, Tackles, Assists, Goals, Points – szukamy po nazwach etykiet
     setStatLabel("SavesColumnLabel", statSaves)
     setStatLabel("TacklesColumnLabel", statTackles)
     setStatLabel("AssistsColumnLabel", statAssists)
     setStatLabel("GoalsColumnLabel", statGoals)
     setStatLabel("PointsColumnLabel", statPoints)
 
-    -- Ping – w grze wartość jest w sekundach (np. 0.022)
     local pingLabel = gg:FindFirstChild("Ping", true)
     if not pingLabel then
-        -- alternatywnie szukamy po nazwie zawierającej "Ping"
         for _, obj in ipairs(gg:GetDescendants()) do
             if obj:IsA("TextLabel") and obj.Name:lower():find("ping") then
                 pingLabel = obj
@@ -1044,7 +1041,7 @@ CosmeticsTab:CreateDropdown({
 })
 
 -- ============================================================
--- STATS TAB (NOWE)
+-- STATS TAB (NOWE – przed Settings i About)
 -- ============================================================
 local StatsTab = Window:CreateTab({ name = "Stats" })
 StatsTab:CreateSection({ name = "Stats Override" })
