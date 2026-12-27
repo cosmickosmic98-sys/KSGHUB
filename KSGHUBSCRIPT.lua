@@ -3,7 +3,7 @@ local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Window = Rayfield:CreateWindow({
    Name = "KSG HUB",
    Icon = 0,
-   LoadingTitle = "Best FSS scripts",
+   LoadingTitle = "KSG HUB",
    LoadingSubtitle = "by LazixRobloxx",
    ShowText = "Rafa",
    Theme = "Gray",
@@ -62,62 +62,92 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (działa na elementach UI)
+-- THEME / COLOR SYSTEM (bezpośrednie przemalowanie UI)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local THEME_ACCENTS = {
-    Gray       = Color3.fromRGB(120, 122, 135),
-    Amethyst   = Color3.fromRGB(138, 43, 226),
-    Ocean      = Color3.fromRGB(0, 119, 255),
-    Emerald    = Color3.fromRGB(0, 180, 120),
-    Crimson    = Color3.fromRGB(220, 40, 60),
-    Sunset     = Color3.fromRGB(255, 120, 40),
-    Rose       = Color3.fromRGB(255, 80, 140),
-    Midnight   = Color3.fromRGB(60, 60, 120),
-    Forest     = Color3.fromRGB(40, 140, 60),
-    Gold       = Color3.fromRGB(220, 180, 40),
-    Ice        = Color3.fromRGB(120, 220, 255),
-    Monochrome = Color3.fromRGB(160, 160, 160),
-    Lavender   = Color3.fromRGB(180, 140, 255),
-    Neon       = Color3.fromRGB(0, 255, 180),
-    Dark       = Color3.fromRGB(70, 70, 70),
+local THEME_COLORS = {
+    Gray       = { accent = Color3.fromRGB(120, 122, 135), bg = Color3.fromRGB(32, 33, 40), panel = Color3.fromRGB(42, 43, 52), text = Color3.fromRGB(235, 235, 240) },
+    Amethyst   = { accent = Color3.fromRGB(138, 43, 226), bg = Color3.fromRGB(26, 22, 40), panel = Color3.fromRGB(38, 32, 58), text = Color3.fromRGB(240, 235, 255) },
+    Ocean      = { accent = Color3.fromRGB(0, 119, 255), bg = Color3.fromRGB(18, 28, 44), panel = Color3.fromRGB(26, 40, 62), text = Color3.fromRGB(230, 240, 255) },
+    Emerald    = { accent = Color3.fromRGB(0, 180, 120), bg = Color3.fromRGB(16, 32, 26), panel = Color3.fromRGB(24, 46, 38), text = Color3.fromRGB(225, 250, 240) },
+    Crimson    = { accent = Color3.fromRGB(220, 40, 60), bg = Color3.fromRGB(36, 18, 22), panel = Color3.fromRGB(52, 26, 32), text = Color3.fromRGB(255, 230, 235) },
+    Sunset     = { accent = Color3.fromRGB(255, 120, 40), bg = Color3.fromRGB(40, 26, 16), panel = Color3.fromRGB(58, 38, 22), text = Color3.fromRGB(255, 240, 225) },
+    Rose       = { accent = Color3.fromRGB(255, 80, 140), bg = Color3.fromRGB(40, 18, 28), panel = Color3.fromRGB(58, 26, 40), text = Color3.fromRGB(255, 230, 240) },
+    Midnight   = { accent = Color3.fromRGB(60, 60, 120), bg = Color3.fromRGB(14, 14, 26), panel = Color3.fromRGB(22, 22, 40), text = Color3.fromRGB(225, 225, 245) },
+    Forest     = { accent = Color3.fromRGB(40, 140, 60), bg = Color3.fromRGB(16, 28, 18), panel = Color3.fromRGB(24, 40, 28), text = Color3.fromRGB(225, 245, 230) },
+    Gold       = { accent = Color3.fromRGB(220, 180, 40), bg = Color3.fromRGB(34, 28, 14), panel = Color3.fromRGB(50, 42, 22), text = Color3.fromRGB(255, 245, 220) },
+    Ice        = { accent = Color3.fromRGB(120, 220, 255), bg = Color3.fromRGB(16, 28, 36), panel = Color3.fromRGB(24, 42, 54), text = Color3.fromRGB(230, 250, 255) },
+    Monochrome = { accent = Color3.fromRGB(160, 160, 160), bg = Color3.fromRGB(24, 24, 24), panel = Color3.fromRGB(36, 36, 36), text = Color3.fromRGB(235, 235, 235) },
+    Lavender   = { accent = Color3.fromRGB(180, 140, 255), bg = Color3.fromRGB(28, 24, 40), panel = Color3.fromRGB(40, 34, 58), text = Color3.fromRGB(245, 240, 255) },
+    Neon       = { accent = Color3.fromRGB(0, 255, 180), bg = Color3.fromRGB(10, 24, 20), panel = Color3.fromRGB(16, 36, 30), text = Color3.fromRGB(220, 255, 245) },
+    Dark       = { accent = Color3.fromRGB(70, 70, 70), bg = Color3.fromRGB(10, 10, 10), panel = Color3.fromRGB(20, 20, 20), text = Color3.fromRGB(220, 220, 220) },
 }
 
-local function getAccent()
+local function currentPalette()
+    local t = THEME_COLORS[currentThemeName] or THEME_COLORS.Gray
     if currentCustomColor ~= "" then
         local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
-        if ok and c then return c end
+        if ok and c then
+            return { accent = c, bg = Color3.fromRGB(20,20,24), panel = Color3.fromRGB(32,32,38), text = Color3.fromRGB(240,240,245) }
+        end
     end
-    return THEME_ACCENTS[currentThemeName] or THEME_ACCENTS.Gray
+    return t
 end
 
 local function applyThemeToUI()
-    local accent = getAccent()
-    if currentThemeName and currentThemeName ~= "" then
-        pcall(function() Rayfield:SetTheme(currentThemeName) end)
-    end
-    pcall(function()
-        if Rayfield.ModifyTheme then
-            Rayfield:ModifyTheme({
-                { "Accent", accent },
-                { "AccentDark", accent:Lerp(Color3.new(0,0,0), 0.35) },
-                { "AccentLight", accent:Lerp(Color3.new(1,1,1), 0.35) },
-            })
-        end
-    end)
-
+    local p = currentPalette()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
+            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
+                -- główne tło
+            end
+            if obj:IsA("Frame") then
+                local n = obj.Name:lower()
+                if n:find("main") or n:find("root") or n:find("container") then
+                    pcall(function() obj.BackgroundColor3 = p.bg end)
+                elseif n:find("tab") or n:find("section") or n:find("element") then
+                    pcall(function() obj.BackgroundColor3 = p.panel end)
+                end
+            elseif obj:IsA("TextButton") then
+                if obj.BackgroundTransparency < 1 then
+                    pcall(function() obj.BackgroundColor3 = p.panel end)
+                end
+                pcall(function() obj.TextColor3 = p.text end)
                 local isAccent = false
                 pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
-                if isAccent and obj.BackgroundColor3 then
-                    pcall(function() obj.BackgroundColor3 = accent end)
-                end
+                if isAccent then pcall(function() obj.BackgroundColor3 = p.accent end) end
+            elseif obj:IsA("TextLabel") then
+                pcall(function() obj.TextColor3 = p.text end)
+                local isAccent = false
+                pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+                if isAccent then pcall(function() obj.TextColor3 = p.accent end) end
+            elseif obj:IsA("TextBox") then
+                pcall(function()
+                    obj.BackgroundColor3 = p.panel
+                    obj.TextColor3 = p.text
+                end)
             end
+        end
+    end
+    -- dodatkowo Rayfield (jeśli zna nazwę)
+    if currentThemeName and currentThemeName ~= "" then
+        pcall(function() Rayfield:SetTheme(currentThemeName) end)
+    end
+    if currentCustomColor ~= "" then
+        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
+        if ok and c then
+            pcall(function()
+                if Rayfield.ModifyTheme then
+                    Rayfield:ModifyTheme({
+                        { "Accent", c },
+                        { "AccentDark", c:Lerp(Color3.new(0,0,0), 0.35) },
+                        { "AccentLight", c:Lerp(Color3.new(1,1,1), 0.35) },
+                    })
+                end
+            end)
         end
     end
 end
@@ -156,7 +186,6 @@ local function applyWindowSize(w, h)
     end
 end
 
--- Niewidoczne strefy resize: lewa, prawa, dolna (góra wyłączona)
 local resizeStripsInstalled = false
 local function installEdgeResize()
     if resizeStripsInstalled then return end
@@ -206,14 +235,17 @@ local function installEdgeResize()
     end
 end
 
-local function stripButtonPlaceholders()
+local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
             if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
                 pcall(function()
-                    if obj.Text == "button" then obj.Text = ""
-                    elseif obj.Text == "Rayfield" then obj.Text = "Rafa" end
+                    if obj.Text == "button" then
+                        obj.Text = ""
+                    elseif obj.Text:lower():find("rayfield") then
+                        obj.Text = (obj.Text:gsub("[Rr]ayfield[%s%w]*", "Rafa"))
+                    end
                 end)
             end
         end
@@ -547,7 +579,7 @@ local function applyConfig(cfg)
     applyThemeToUI()
 end
 
--- odświeżanie nazwy slota w dropdownie Rayfielda (na bieżąco)
+-- odświeżanie nazwy slota w dropdownie (na bieżąco)
 local function refreshSlotDropdown()
     if slotDropdownRef then
         pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
@@ -557,8 +589,9 @@ local function refreshSlotDropdown()
         for _, obj in ipairs(parent:GetDescendants()) do
             if obj:IsA("TextLabel") or obj:IsA("TextButton") then
                 pcall(function()
-                    if obj.Text == "Slot 1" or obj.Text == "Slot 2" or obj.Text == "Slot 3"
-                    or obj.Text == slotNames[1] or obj.Text == slotNames[2] or obj.Text == slotNames[3] then
+                    local t = obj.Text
+                    if t == "Slot 1" or t == "Slot 2" or t == "Slot 3"
+                    or t == slotNames[1] or t == slotNames[2] or t == slotNames[3] then
                         obj.Text = slotNames[selectedSlot]
                     end
                 end)
@@ -1134,15 +1167,16 @@ AboutTab:CreateParagraph({
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
-    stripButtonPlaceholders()
+    replaceBranding()
     installEdgeResize()
     applyThemeToUI()
 end)
 
 task.spawn(function()
     while true do
-        task.wait(2)
-        stripButtonPlaceholders()
+        task.wait(1)
+        replaceBranding()
+        applyThemeToUI()
     end
 end)
 
