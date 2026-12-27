@@ -62,7 +62,7 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM
+-- THEME / COLOR SYSTEM (poprawione – przemalowuje przyciski)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
@@ -95,7 +95,7 @@ local function currentPalette()
                 panel = Color3.fromRGB(32, 32, 38),
                 button = Color3.fromRGB(44, 44, 52),
                 accent = c,
-                text = Color3.fromRGB(240, 240, 245)
+                text = Color3.fromRGB(240, 240, 245),
             }
         end
     end
@@ -107,29 +107,33 @@ local function paintObject(obj, p)
         local n = obj.Name:lower()
         if n:find("main") or n:find("root") or n:find("container") then
             pcall(function() obj.BackgroundColor3 = p.bg end)
-        elseif n:find("tab") or n:find("section") or n:find("element") or n:find("card") then
-            pcall(function() obj.BackgroundColor3 = p.panel end)
         elseif n:find("button") or n:find("btn") or n:find("toggle") then
             pcall(function() obj.BackgroundColor3 = p.button end)
+        elseif n:find("tab") or n:find("section") or n:find("element") or n:find("card") then
+            pcall(function() obj.BackgroundColor3 = p.panel end)
+        else
+            pcall(function() obj.BackgroundColor3 = p.panel end)
         end
     elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
-        if obj.BackgroundTransparency < 1 then
+        local isActive = false
+        pcall(function() isActive = obj:GetAttribute("Active") == true end)
+        if isActive then
+            pcall(function() obj.BackgroundColor3 = p.accent end)
+        elseif obj.BackgroundTransparency < 1 then
             pcall(function() obj.BackgroundColor3 = p.button end)
         end
         pcall(function() obj.TextColor3 = p.text end)
-        local isAccent = false
-        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
-        if isAccent then pcall(function() obj.BackgroundColor3 = p.accent end) end
     elseif obj:IsA("TextLabel") then
         pcall(function() obj.TextColor3 = p.text end)
-        local isAccent = false
-        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
-        if isAccent then pcall(function() obj.TextColor3 = p.accent end) end
     elseif obj:IsA("TextBox") then
         pcall(function()
             obj.BackgroundColor3 = p.panel
             obj.TextColor3 = p.text
+            obj.PlaceholderColor3 = p.text
         end)
+    elseif obj:IsA("ScrollingFrame") then
+        pcall(function() obj.BackgroundColor3 = p.bg end)
+        pcall(function() obj.ScrollBarImageColor3 = p.accent end)
     end
 end
 
@@ -138,7 +142,15 @@ local function applyThemeToUI()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
-            paintObject(obj, p)
+            local inRayfield = false
+            local cur = obj
+            while cur and cur ~= parent do
+                if cur.Name:lower():find("rayfield") then inRayfield = true; break end
+                cur = cur.Parent
+            end
+            if inRayfield then
+                paintObject(obj, p)
+            end
         end
     end
     if currentThemeName and currentThemeName ~= "" then
@@ -636,7 +648,6 @@ local function applyConfig(cfg)
     end
 end
 
--- odświeżanie tylko aktywnego slota
 local function refreshSlotDropdown()
     if slotDropdownRef then
         pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
