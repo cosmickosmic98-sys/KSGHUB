@@ -3,8 +3,8 @@ local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Window = Rayfield:CreateWindow({
    Name = "KSG HUB",
    Icon = 0,
-   LoadingTitle = "KSG HUB",
-   LoadingSubtitle = "by LazixRobloxx",
+   LoadingTitle = nil,
+   LoadingSubtitle = nil,
    ShowText = "Rafa",
    Theme = "Gray",
    ToggleUIKeybind = "K",
@@ -62,7 +62,7 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (pełne palety, gotowe kolory)
+-- THEME / COLOR SYSTEM
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
@@ -73,11 +73,11 @@ local THEMES = {
     Ocean      = { bg = Color3.fromRGB(14, 24, 40), panel = Color3.fromRGB(22, 36, 58), button = Color3.fromRGB(32, 52, 82), accent = Color3.fromRGB(0, 119, 255), text = Color3.fromRGB(230, 240, 255) },
     Emerald    = { bg = Color3.fromRGB(12, 28, 22), panel = Color3.fromRGB(20, 42, 34), button = Color3.fromRGB(30, 60, 48), accent = Color3.fromRGB(0, 180, 120), text = Color3.fromRGB(225, 250, 240) },
     Crimson    = { bg = Color3.fromRGB(32, 14, 18), panel = Color3.fromRGB(48, 22, 28), button = Color3.fromRGB(68, 30, 38), accent = Color3.fromRGB(220, 40, 60), text = Color3.fromRGB(255, 230, 235) },
-    Sunset     = { bg = Color3.fromRGB(36, 22, 12), panel = Color3.fromRGB(54, 34, 18), button = Color3.fromRGB(76, 48, 26), accent = Color3.fromRGB(255, 120, 40), text = Color3.fromRGB(255, 240, 225) },
+    Sunset     = { bg = Color3.fromRGB(48, 20, 8), panel = Color3.fromRGB(70, 32, 14), button = Color3.fromRGB(96, 44, 20), accent = Color3.fromRGB(255, 90, 20), text = Color3.fromRGB(255, 235, 220) },
     Rose       = { bg = Color3.fromRGB(36, 14, 24), panel = Color3.fromRGB(54, 22, 36), button = Color3.fromRGB(76, 30, 50), accent = Color3.fromRGB(255, 80, 140), text = Color3.fromRGB(255, 230, 240) },
     Midnight   = { bg = Color3.fromRGB(10, 10, 22), panel = Color3.fromRGB(18, 18, 36), button = Color3.fromRGB(28, 28, 52), accent = Color3.fromRGB(60, 60, 120), text = Color3.fromRGB(225, 225, 245) },
     Forest     = { bg = Color3.fromRGB(12, 24, 14), panel = Color3.fromRGB(20, 36, 24), button = Color3.fromRGB(30, 52, 36), accent = Color3.fromRGB(40, 140, 60), text = Color3.fromRGB(225, 245, 230) },
-    Gold       = { bg = Color3.fromRGB(30, 24, 10), panel = Color3.fromRGB(46, 38, 18), button = Color3.fromRGB(66, 54, 26), accent = Color3.fromRGB(220, 180, 40), text = Color3.fromRGB(255, 245, 220) },
+    Gold       = { bg = Color3.fromRGB(34, 30, 10), panel = Color3.fromRGB(50, 44, 16), button = Color3.fromRGB(70, 60, 24), accent = Color3.fromRGB(255, 200, 40), text = Color3.fromRGB(255, 250, 225) },
     Ice        = { bg = Color3.fromRGB(12, 24, 32), panel = Color3.fromRGB(20, 38, 50), button = Color3.fromRGB(30, 54, 70), accent = Color3.fromRGB(120, 220, 255), text = Color3.fromRGB(230, 250, 255) },
     Monochrome = { bg = Color3.fromRGB(20, 20, 20), panel = Color3.fromRGB(32, 32, 32), button = Color3.fromRGB(44, 44, 44), accent = Color3.fromRGB(160, 160, 160), text = Color3.fromRGB(235, 235, 235) },
     Lavender   = { bg = Color3.fromRGB(38, 34, 58), panel = Color3.fromRGB(52, 46, 78), button = Color3.fromRGB(70, 62, 104), accent = Color3.fromRGB(200, 160, 255), text = Color3.fromRGB(245, 240, 255) },
@@ -102,39 +102,43 @@ local function currentPalette()
     return t
 end
 
+local function paintObject(obj, p)
+    if obj:IsA("Frame") then
+        local n = obj.Name:lower()
+        if n:find("main") or n:find("root") or n:find("container") then
+            pcall(function() obj.BackgroundColor3 = p.bg end)
+        elseif n:find("tab") or n:find("section") or n:find("element") or n:find("card") then
+            pcall(function() obj.BackgroundColor3 = p.panel end)
+        elseif n:find("button") or n:find("btn") or n:find("toggle") then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        end
+    elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
+        if obj.BackgroundTransparency < 1 then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        end
+        pcall(function() obj.TextColor3 = p.text end)
+        local isAccent = false
+        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+        if isAccent then pcall(function() obj.BackgroundColor3 = p.accent end) end
+    elseif obj:IsA("TextLabel") then
+        pcall(function() obj.TextColor3 = p.text end)
+        local isAccent = false
+        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+        if isAccent then pcall(function() obj.TextColor3 = p.accent end) end
+    elseif obj:IsA("TextBox") then
+        pcall(function()
+            obj.BackgroundColor3 = p.panel
+            obj.TextColor3 = p.text
+        end)
+    end
+end
+
 local function applyThemeToUI()
     local p = currentPalette()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("Frame") then
-                local n = obj.Name:lower()
-                if n:find("main") or n:find("root") or n:find("container") then
-                    pcall(function() obj.BackgroundColor3 = p.bg end)
-                elseif n:find("tab") or n:find("section") or n:find("element") then
-                    pcall(function() obj.BackgroundColor3 = p.panel end)
-                elseif n:find("button") or n:find("btn") then
-                    pcall(function() obj.BackgroundColor3 = p.button end)
-                end
-            elseif obj:IsA("TextButton") then
-                if obj.BackgroundTransparency < 1 then
-                    pcall(function() obj.BackgroundColor3 = p.button end)
-                end
-                pcall(function() obj.TextColor3 = p.text end)
-                local isAccent = false
-                pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
-                if isAccent then pcall(function() obj.BackgroundColor3 = p.accent end) end
-            elseif obj:IsA("TextLabel") then
-                pcall(function() obj.TextColor3 = p.text end)
-                local isAccent = false
-                pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
-                if isAccent then pcall(function() obj.TextColor3 = p.accent end) end
-            elseif obj:IsA("TextBox") then
-                pcall(function()
-                    obj.BackgroundColor3 = p.panel
-                    obj.TextColor3 = p.text
-                end)
-            end
+            paintObject(obj, p)
         end
     end
     if currentThemeName and currentThemeName ~= "" then
@@ -251,10 +255,14 @@ local function replaceBranding()
                         obj.Text = "Rafa"
                     end
                 end)
-            elseif obj.Name:lower():find("rayfield") and not obj:IsA("ScreenGui") then
-                -- ukryj obiekty z nazwą Rayfield (np. "Rayfield UI" w osobnym kontenerze)
+            end
+            if obj.Name:lower():find("rayfield") then
                 if obj:IsA("TextLabel") then
                     pcall(function() obj.Text = "Rafa" end)
+                elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+                    pcall(function() obj.Image = "" end)
+                elseif obj:IsA("Frame") then
+                    pcall(function() obj.Visible = false end)
                 end
             end
         end
@@ -528,84 +536,112 @@ end
 
 local function applyConfig(cfg)
     if type(cfg) ~= "table" then return end
-    -- wczytujemy tylko te pola, które są w pliku (bez "or" z poprzednią wartością!)
-    if cfg.ballTPEnabled ~= nil then ballTPEnabled = cfg.ballTPEnabled end
+    -- wczytujemy dokładnie to, co jest w pliku – nie mieszamy ze starymi wartościami!
+    ballTPEnabled = cfg.ballTPEnabled ~= nil and cfg.ballTPEnabled or false
     if cfg.ballTPKeybind ~= nil then
         local ok, key = pcall(function() return Enum.KeyCode[cfg.ballTPKeybind] end)
-        if ok and key then ballTPKeybind = key end
+        ballTPKeybind = (ok and key) or Enum.KeyCode.LeftControl
     end
-    if cfg.ballTrajectoryEnabled ~= nil then
-        ballTrajectoryEnabled = cfg.ballTrajectoryEnabled
-        if not ballTrajectoryEnabled then clearTrajectoryLine() end
-    end
-    if cfg.walkSpeedEnabled ~= nil then walkSpeedEnabled = cfg.walkSpeedEnabled end
-    if cfg.walkSpeedValue ~= nil then walkSpeedValue = cfg.walkSpeedValue end
+    ballTrajectoryEnabled = cfg.ballTrajectoryEnabled ~= nil and cfg.ballTrajectoryEnabled or false
+    walkSpeedEnabled = cfg.walkSpeedEnabled ~= nil and cfg.walkSpeedEnabled or false
+    walkSpeedValue = cfg.walkSpeedValue or 16
+    jumpPowerEnabled = cfg.jumpPowerEnabled ~= nil and cfg.jumpPowerEnabled or false
+    jumpPowerValue = cfg.jumpPowerValue or 50
+    cameraZoomEnabled = cfg.cameraZoomEnabled ~= nil and cfg.cameraZoomEnabled or false
+    cameraZoomValue = cfg.cameraZoomValue or 20
+    hitboxEnabled = cfg.hitboxEnabled ~= nil and cfg.hitboxEnabled or false
+    hitboxX = cfg.hitboxX or 4.521
+    hitboxY = cfg.hitboxY or 5.73
+    hitboxZ = cfg.hitboxZ or 2.398
+    hitboxTransparency = cfg.hitboxTransparency or 1
+    tackleHitboxEnabled = cfg.tackleHitboxEnabled ~= nil and cfg.tackleHitboxEnabled or false
+    tackleHitboxX = cfg.tackleHitboxX or 2.57
+    tackleHitboxY = cfg.tackleHitboxY or 5.73
+    tackleHitboxZ = cfg.tackleHitboxZ or 2.064
+    tackleHitboxTransparency = cfg.tackleHitboxTransparency or 1
+    homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled ~= nil and cfg.homeGoalHitboxEnabled or false
+    homeGoalHitboxX = cfg.homeGoalHitboxX or 31.327
+    homeGoalHitboxY = cfg.homeGoalHitboxY or 11.278
+    homeGoalHitboxZ = cfg.homeGoalHitboxZ or 8.289
+    homeGoalTransparency = cfg.homeGoalTransparency or 1
+    awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled ~= nil and cfg.awayGoalHitboxEnabled or false
+    awayGoalHitboxX = cfg.awayGoalHitboxX or 31.327
+    awayGoalHitboxY = cfg.awayGoalHitboxY or 11.278
+    awayGoalHitboxZ = cfg.awayGoalHitboxZ or 8.289
+    awayGoalTransparency = cfg.awayGoalTransparency or 1
+    dribbleEnabled = cfg.dribbleEnabled ~= nil and cfg.dribbleEnabled or false
+    selectedDribble = cfg.selectedDribble or "Float"
+    sideDribbleEnabled = cfg.sideDribbleEnabled ~= nil and cfg.sideDribbleEnabled or false
+    selectedSideDribble = cfg.selectedSideDribble or "Flair Spin"
+    ballThemeEnabled = cfg.ballThemeEnabled ~= nil and cfg.ballThemeEnabled or false
+    selectedBallTheme = cfg.selectedBallTheme or "Snowball"
+    notificationsDisabled = cfg.notificationsDisabled ~= nil and cfg.notificationsDisabled or false
+    currentThemeName = cfg.currentThemeName or "Gray"
+    currentCustomColor = cfg.currentCustomColor or ""
+
     updateWalkSpeed()
-    if cfg.jumpPowerEnabled ~= nil then jumpPowerEnabled = cfg.jumpPowerEnabled end
-    if cfg.jumpPowerValue ~= nil then jumpPowerValue = cfg.jumpPowerValue end
     updateJumpPower()
-    if cfg.cameraZoomEnabled ~= nil then cameraZoomEnabled = cfg.cameraZoomEnabled end
-    if cfg.cameraZoomValue ~= nil then cameraZoomValue = cfg.cameraZoomValue end
     updateCameraMaxZoomDistance()
-    if cfg.hitboxEnabled ~= nil then hitboxEnabled = cfg.hitboxEnabled end
-    if cfg.hitboxX ~= nil then hitboxX = cfg.hitboxX end
-    if cfg.hitboxY ~= nil then hitboxY = cfg.hitboxY end
-    if cfg.hitboxZ ~= nil then hitboxZ = cfg.hitboxZ end
-    if cfg.hitboxTransparency ~= nil then hitboxTransparency = cfg.hitboxTransparency end
     updateHitbox()
-    if cfg.tackleHitboxEnabled ~= nil then tackleHitboxEnabled = cfg.tackleHitboxEnabled end
-    if cfg.tackleHitboxX ~= nil then tackleHitboxX = cfg.tackleHitboxX end
-    if cfg.tackleHitboxY ~= nil then tackleHitboxY = cfg.tackleHitboxY end
-    if cfg.tackleHitboxZ ~= nil then tackleHitboxZ = cfg.tackleHitboxZ end
-    if cfg.tackleHitboxTransparency ~= nil then tackleHitboxTransparency = cfg.tackleHitboxTransparency end
     updateTackleHitbox()
-    if cfg.homeGoalHitboxEnabled ~= nil then homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled end
-    if cfg.homeGoalHitboxX ~= nil then homeGoalHitboxX = cfg.homeGoalHitboxX end
-    if cfg.homeGoalHitboxY ~= nil then homeGoalHitboxY = cfg.homeGoalHitboxY end
-    if cfg.homeGoalHitboxZ ~= nil then homeGoalHitboxZ = cfg.homeGoalHitboxZ end
-    if cfg.homeGoalTransparency ~= nil then homeGoalTransparency = cfg.homeGoalTransparency end
     updateHomeGoalHitbox()
-    if cfg.awayGoalHitboxEnabled ~= nil then awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled end
-    if cfg.awayGoalHitboxX ~= nil then awayGoalHitboxX = cfg.awayGoalHitboxX end
-    if cfg.awayGoalHitboxY ~= nil then awayGoalHitboxY = cfg.awayGoalHitboxY end
-    if cfg.awayGoalHitboxZ ~= nil then awayGoalHitboxZ = cfg.awayGoalHitboxZ end
-    if cfg.awayGoalTransparency ~= nil then awayGoalTransparency = cfg.awayGoalTransparency end
     updateAwayGoalHitbox()
-    if cfg.dribbleEnabled ~= nil then dribbleEnabled = cfg.dribbleEnabled end
-    if cfg.selectedDribble ~= nil then selectedDribble = cfg.selectedDribble end
     updateDribble()
-    if cfg.sideDribbleEnabled ~= nil then sideDribbleEnabled = cfg.sideDribbleEnabled end
-    if cfg.selectedSideDribble ~= nil then selectedSideDribble = cfg.selectedSideDribble end
     updateSideDribble()
-    if cfg.ballThemeEnabled ~= nil then ballThemeEnabled = cfg.ballThemeEnabled end
-    if cfg.selectedBallTheme ~= nil then selectedBallTheme = cfg.selectedBallTheme end
     updateBallTheme()
-    if cfg.notificationsDisabled ~= nil then
-        notificationsDisabled = cfg.notificationsDisabled
-        applyNotificationBlock()
-    end
-    if cfg.currentThemeName ~= nil then currentThemeName = cfg.currentThemeName end
-    if cfg.currentCustomColor ~= nil then currentCustomColor = cfg.currentCustomColor end
+    applyNotificationBlock()
     applyThemeToUI()
+
+    -- wymuś odświeżenie UI Rayfielda (SetFlags)
+    if Rayfield.SetFlags then
+        pcall(function()
+            Rayfield:SetFlags({
+                BallTP = ballTPEnabled,
+                BallTrajectoryToggle = ballTrajectoryEnabled,
+                WalkspeedToggle = walkSpeedEnabled,
+                WalkspeedValue = tostring(walkSpeedValue),
+                JumpPowerToggle = jumpPowerEnabled,
+                JumpPowerValue = tostring(jumpPowerValue),
+                CameraMaxZoomToggle = cameraZoomEnabled,
+                CameraMaxZoomValue = tostring(cameraZoomValue),
+                HitboxToggle = hitboxEnabled,
+                HitboxX = tostring(hitboxX),
+                HitboxY = tostring(hitboxY),
+                HitboxZ = tostring(hitboxZ),
+                HitboxTransparency = tostring(hitboxTransparency),
+                TackleHitboxToggle = tackleHitboxEnabled,
+                TackleHitboxX = tostring(tackleHitboxX),
+                TackleHitboxY = tostring(tackleHitboxY),
+                TackleHitboxZ = tostring(tackleHitboxZ),
+                TackleHitboxTransparency = tostring(tackleHitboxTransparency),
+                HomeGoalHitboxToggle = homeGoalHitboxEnabled,
+                HomeGoalHitboxX = tostring(homeGoalHitboxX),
+                HomeGoalHitboxY = tostring(homeGoalHitboxY),
+                HomeGoalHitboxZ = tostring(homeGoalHitboxZ),
+                HomeGoalTransparency = tostring(homeGoalTransparency),
+                AwayGoalHitboxToggle = awayGoalHitboxEnabled,
+                AwayGoalHitboxX = tostring(awayGoalHitboxX),
+                AwayGoalHitboxY = tostring(awayGoalHitboxY),
+                AwayGoalHitboxZ = tostring(awayGoalHitboxZ),
+                AwayGoalTransparency = tostring(awayGoalTransparency),
+                DribblesToggle = dribbleEnabled,
+                DribbleDropdown = {selectedDribble},
+                SideDribblesToggle = sideDribbleEnabled,
+                SideDribbleDropdown = {selectedSideDribble},
+                BallThemeToggle = ballThemeEnabled,
+                BallThemeDropdown = {selectedBallTheme},
+                DisableAllNotifications = notificationsDisabled,
+                ThemeDropdown = {currentThemeName},
+                CustomColorHex = currentCustomColor,
+            })
+        end)
+    end
 end
 
+-- odświeżanie tylko aktywnego slota
 local function refreshSlotDropdown()
     if slotDropdownRef then
         pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
-    end
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-                pcall(function()
-                    local t = obj.Text
-                    if t == "Slot 1" or t == "Slot 2" or t == "Slot 3"
-                    or t == slotNames[1] or t == slotNames[2] or t == slotNames[3] then
-                        obj.Text = slotNames[selectedSlot]
-                    end
-                end)
-            end
-        end
     end
 end
 
@@ -1188,6 +1224,24 @@ task.spawn(function()
         applyThemeToUI()
     end
 end)
+
+-- Nasłuch nowo dodanych elementów UI (przemalowanie na bieżąco)
+local function watchNewUI(parent)
+    parent.DescendantAdded:Connect(function(obj)
+        task.defer(function()
+            local p = currentPalette()
+            paintObject(obj, p)
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                pcall(function()
+                    if obj.Text:lower():find("rayfield") then obj.Text = "Rafa" end
+                    if obj.Text == "button" then obj.Text = "" end
+                end)
+            end
+        end)
+    end)
+end
+pcall(function() watchNewUI(CoreGui) end)
+pcall(function() watchNewUI(player:WaitForChild("PlayerGui")) end)
 
 -- ============================================================
 -- HEARTBEAT
