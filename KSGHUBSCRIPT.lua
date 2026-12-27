@@ -62,51 +62,163 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (natywne motywy Rayfielda – natychmiastowe)
+-- THEME / COLOR SYSTEM (bezpośrednie przemalowanie Rayfield UI)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local RAYFIELD_THEME_MAP = {
-    Gray       = "Dark",
-    Amethyst   = "Amethyst",
-    Ocean      = "Ocean",
-    Emerald    = "Green",
-    Crimson    = "Crimson",
-    Sunset     = "Orange",
-    Rose       = "Pink",
-    Midnight   = "Midnight",
-    Forest     = "Green",
-    Gold       = "Yellow",
-    Ice        = "Cyan",
-    Monochrome = "Monochrome",
-    Lavender   = "Violet",
-    Neon       = "Cyan",
-    Dark       = "Dark",
+local THEMES = {
+    Gray       = { bg = Color3.fromRGB(26, 27, 34), panel = Color3.fromRGB(36, 37, 46), button = Color3.fromRGB(48, 49, 60), accent = Color3.fromRGB(120, 122, 135), text = Color3.fromRGB(235, 235, 240) },
+    Amethyst   = { bg = Color3.fromRGB(24, 18, 44), panel = Color3.fromRGB(36, 28, 62), button = Color3.fromRGB(52, 40, 86), accent = Color3.fromRGB(138, 43, 226), text = Color3.fromRGB(240, 235, 255) },
+    Ocean      = { bg = Color3.fromRGB(14, 24, 40), panel = Color3.fromRGB(22, 36, 58), button = Color3.fromRGB(32, 52, 82), accent = Color3.fromRGB(0, 119, 255), text = Color3.fromRGB(230, 240, 255) },
+    Emerald    = { bg = Color3.fromRGB(12, 28, 22), panel = Color3.fromRGB(20, 42, 34), button = Color3.fromRGB(30, 60, 48), accent = Color3.fromRGB(0, 180, 120), text = Color3.fromRGB(225, 250, 240) },
+    Crimson    = { bg = Color3.fromRGB(32, 14, 18), panel = Color3.fromRGB(48, 22, 28), button = Color3.fromRGB(68, 30, 38), accent = Color3.fromRGB(220, 40, 60), text = Color3.fromRGB(255, 230, 235) },
+    Sunset     = { bg = Color3.fromRGB(48, 20, 8), panel = Color3.fromRGB(70, 32, 14), button = Color3.fromRGB(96, 44, 20), accent = Color3.fromRGB(255, 90, 20), text = Color3.fromRGB(255, 235, 220) },
+    Rose       = { bg = Color3.fromRGB(36, 14, 24), panel = Color3.fromRGB(54, 22, 36), button = Color3.fromRGB(76, 30, 50), accent = Color3.fromRGB(255, 80, 140), text = Color3.fromRGB(255, 230, 240) },
+    Midnight   = { bg = Color3.fromRGB(10, 10, 22), panel = Color3.fromRGB(18, 18, 36), button = Color3.fromRGB(28, 28, 52), accent = Color3.fromRGB(60, 60, 120), text = Color3.fromRGB(225, 225, 245) },
+    Forest     = { bg = Color3.fromRGB(12, 24, 14), panel = Color3.fromRGB(20, 36, 24), button = Color3.fromRGB(30, 52, 36), accent = Color3.fromRGB(40, 140, 60), text = Color3.fromRGB(225, 245, 230) },
+    Gold       = { bg = Color3.fromRGB(34, 30, 10), panel = Color3.fromRGB(50, 44, 16), button = Color3.fromRGB(70, 60, 24), accent = Color3.fromRGB(255, 200, 40), text = Color3.fromRGB(255, 250, 225) },
+    Ice        = { bg = Color3.fromRGB(12, 24, 32), panel = Color3.fromRGB(20, 38, 50), button = Color3.fromRGB(30, 54, 70), accent = Color3.fromRGB(120, 220, 255), text = Color3.fromRGB(230, 250, 255) },
+    Monochrome = { bg = Color3.fromRGB(20, 20, 20), panel = Color3.fromRGB(32, 32, 32), button = Color3.fromRGB(44, 44, 44), accent = Color3.fromRGB(160, 160, 160), text = Color3.fromRGB(235, 235, 235) },
+    Lavender   = { bg = Color3.fromRGB(38, 34, 58), panel = Color3.fromRGB(52, 46, 78), button = Color3.fromRGB(70, 62, 104), accent = Color3.fromRGB(200, 160, 255), text = Color3.fromRGB(245, 240, 255) },
+    Neon       = { bg = Color3.fromRGB(8, 20, 16), panel = Color3.fromRGB(14, 32, 26), button = Color3.fromRGB(22, 48, 40), accent = Color3.fromRGB(0, 255, 180), text = Color3.fromRGB(220, 255, 245) },
+    Dark       = { bg = Color3.fromRGB(8, 8, 8), panel = Color3.fromRGB(18, 18, 18), button = Color3.fromRGB(28, 28, 28), accent = Color3.fromRGB(70, 70, 70), text = Color3.fromRGB(220, 220, 220) },
 }
 
-local function applyTheme(themeName, customHex)
-    local rfTheme = RAYFIELD_THEME_MAP[themeName] or "Dark"
-    pcall(function() Rayfield:SetTheme(rfTheme) end)
-
+local function getPalette(themeName, customHex)
+    local t = THEMES[themeName] or THEMES.Gray
     if customHex and customHex ~= "" then
-        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
-        if ok and color then
-            pcall(function()
-                if Rayfield.ModifyTheme then
-                    Rayfield:ModifyTheme({
-                        { "Accent", color },
-                        { "AccentDark", color:Lerp(Color3.new(0,0,0), 0.35) },
-                        { "AccentLight", color:Lerp(Color3.new(1,1,1), 0.35) },
-                    })
+        local ok, c = pcall(function() return Color3.fromHex(customHex) end)
+        if ok and c then
+            return { bg = Color3.fromRGB(20,20,24), panel = Color3.fromRGB(32,32,38), button = Color3.fromRGB(44,44,52), accent = c, text = Color3.fromRGB(240,240,245) }
+        end
+    end
+    return t
+end
+
+-- Znajdź główny ScreenGui Rayfielda
+local rayfieldGui = nil
+local function findRayfieldGui()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetChildren()) do
+            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
+                return obj
+            end
+        end
+    end
+    return nil
+end
+
+-- Przemalowanie pojedynczego obiektu
+local function paintObject(obj, p)
+    if obj:IsA("Frame") then
+        local n = obj.Name:lower()
+        if n:find("main") or n:find("root") or n:find("background") then
+            pcall(function() obj.BackgroundColor3 = p.bg end)
+        elseif n:find("button") or n:find("btn") or n:find("toggle") then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        else
+            pcall(function() obj.BackgroundColor3 = p.panel end)
+        end
+    elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
+        if obj.BackgroundTransparency < 1 then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        end
+        pcall(function() obj.TextColor3 = p.text end)
+    elseif obj:IsA("TextLabel") then
+        pcall(function() obj.TextColor3 = p.text end)
+    elseif obj:IsA("TextBox") then
+        pcall(function()
+            obj.BackgroundColor3 = p.panel
+            obj.TextColor3 = p.text
+            obj.PlaceholderColor3 = p.text
+        end)
+    elseif obj:IsA("ScrollingFrame") then
+        pcall(function() obj.BackgroundColor3 = p.bg end)
+        pcall(function() obj.ScrollBarImageColor3 = p.accent end)
+    end
+end
+
+-- Aktywna zakładka
+local activeTabButton = nil
+local function setActiveTab(button)
+    if activeTabButton and activeTabButton ~= button then
+        local p = getPalette(currentThemeName, currentCustomColor)
+        pcall(function() activeTabButton.BackgroundColor3 = p.panel end)
+    end
+    activeTabButton = button
+    if activeTabButton then
+        local p = getPalette(currentThemeName, currentCustomColor)
+        pcall(function() activeTabButton.BackgroundColor3 = p.accent end)
+    end
+end
+
+local function paintRayfieldUI(p)
+    rayfieldGui = rayfieldGui or findRayfieldGui()
+    if not rayfieldGui then return end
+
+    -- Przemaluj wszystko
+    for _, obj in ipairs(rayfieldGui:GetDescendants()) do
+        paintObject(obj, p)
+    end
+
+    -- Znajdź przyciski zakładek (TextButton z dzieckiem TextLabel, w kontenerze z wieloma takimi)
+    local tabButtons = {}
+    local tabBar = nil
+    for _, obj in ipairs(rayfieldGui:GetDescendants()) do
+        if obj:IsA("Frame") then
+            local btns = {}
+            for _, child in ipairs(obj:GetChildren()) do
+                if child:IsA("TextButton") and child:FindFirstChildWhichIsA("TextLabel") then
+                    table.insert(btns, child)
                 end
-            end)
+            end
+            if #btns >= 2 then
+                tabBar = obj
+                tabButtons = btns
+                break
+            end
+        end
+    end
+
+    if tabBar then
+        for _, btn in ipairs(tabButtons) do
+            -- podepnij kliknięcie, żeby ustawić aktywny kolor
+            if not btn:GetAttribute("KSG_TabHooked") then
+                btn:SetAttribute("KSG_TabHooked", true)
+                btn.MouseButton1Click:Connect(function()
+                    task.defer(function()
+                        setActiveTab(btn)
+                    end)
+                end)
+            end
+        end
+        -- ustaw aktywną zakładkę (pierwszą lub tę, która już była)
+        if activeTabButton and table.find(tabButtons, activeTabButton) then
+            setActiveTab(activeTabButton)
+        else
+            setActiveTab(tabButtons[1])
         end
     end
 end
 
+local RAYFIELD_THEME_MAP = {
+    Gray = "Dark", Amethyst = "Amethyst", Ocean = "Ocean", Emerald = "Green",
+    Crimson = "Crimson", Sunset = "Orange", Rose = "Pink", Midnight = "Midnight",
+    Forest = "Green", Gold = "Yellow", Ice = "Cyan", Monochrome = "Monochrome",
+    Lavender = "Violet", Neon = "Cyan", Dark = "Dark",
+}
+
+local function applyTheme(themeName, customHex)
+    local p = getPalette(themeName, customHex)
+    local rfTheme = RAYFIELD_THEME_MAP[themeName] or "Dark"
+    pcall(function() Rayfield:SetTheme(rfTheme) end)
+    paintRayfieldUI(p)
+end
+
 -- ============================================================
--- RESIZE ZA KRAWĘDŹ (bez góry) – brak widocznego uchwytu
+-- RESIZE ZA KRAWĘDŹ (bez góry)
 -- ============================================================
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
@@ -117,15 +229,11 @@ local function clampWindowSize(w, h)
 end
 
 local function findMainFrame()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("Frame") and (
-                obj.Name:lower():find("main") or
-                obj.Name:lower():find("rayfield")
-            ) then
-                return obj
-            end
+    rayfieldGui = rayfieldGui or findRayfieldGui()
+    if not rayfieldGui then return nil end
+    for _, obj in ipairs(rayfieldGui:GetDescendants()) do
+        if obj:IsA("Frame") and (obj.Name:lower():find("main") or obj.Name:lower():find("root")) then
+            return obj
         end
     end
     return nil
@@ -164,7 +272,6 @@ local function installEdgeResize()
 
         local dragging = false
         local startMouse, startSize
-
         strip.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
@@ -188,6 +295,9 @@ local function installEdgeResize()
     end
 end
 
+-- ============================================================
+-- BRANDING
+-- ============================================================
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -222,226 +332,63 @@ local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
 local selectedSlot = 1
 local configName = "My Config"
 local slotDropdownRef = nil
+local UI_ELEMENTS = {}
+
+local function storeElement(flag, element)
+    UI_ELEMENTS[flag] = element
+end
+
+local function setElementValue(flag, value)
+    local el = UI_ELEMENTS[flag]
+    if not el then return end
+    -- spróbuj metod Rayfielda
+    pcall(function() el:Set(value) end)
+    pcall(function() el:SetValue(value) end)
+    -- fallback: znajdź TextLabel/TextBox i ustaw tekst
+    local label = el
+    if el and typeof(el) == "Instance" then
+        label = el
+    end
+    if label then
+        pcall(function()
+            if label.Text ~= nil then
+                if type(value) == "boolean" then
+                    label.Text = value and "On" or "Off"
+                else
+                    label.Text = tostring(value)
+                end
+            end
+        end)
+        for _, child in ipairs(label:GetDescendants()) do
+            if child:IsA("TextLabel") or child:IsA("TextBox") then
+                pcall(function()
+                    if child.Text ~= nil then
+                        if type(value) == "boolean" then
+                            child.Text = value and "On" or "Off"
+                        else
+                            child.Text = tostring(value)
+                        end
+                    end
+                end)
+                break
+            end
+        end
+    end
+end
 
 local function ensureFolder()
-    if isfolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+    if isfolder and not isfolder(CONFIG_FOLDER) then
+        pcall(function() makefolder(CONFIG_FOLDER) end)
+    end
 end
+
 local function getConfigPath(slot)
-    return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
-end
-
--- ==== ZMIENNE STANU ====
-local walkSpeedEnabled = false
-local walkSpeedValue = 16
-local originalWalkSpeed = nil
-local speedConnection
-
-local jumpPowerEnabled = false
-local jumpPowerValue = 50
-local originalJumpPower = nil
-local jumpConnection
-
-local hitboxEnabled = false
-local hitboxX = 4.521
-local hitboxY = 5.73
-local hitboxZ = 2.398
-local hitboxTransparency = 1
-
-local tackleHitboxEnabled = false
-local tackleHitboxX = 2.57
-local tackleHitboxY = 5.73
-local tackleHitboxZ = 2.064
-local tackleHitboxTransparency = 1
-
-local homeGoalHitboxEnabled = false
-local awayGoalHitboxEnabled = false
-local homeGoalHitboxX = 31.327
-local homeGoalHitboxY = 11.278
-local homeGoalHitboxZ = 8.289
-local awayGoalHitboxX = 31.327
-local awayGoalHitboxY = 11.278
-local awayGoalHitboxZ = 8.289
-local originalHomeGoalHitboxSize = nil
-local originalAwayGoalHitboxSize = nil
-local homeGoalTransparency = 1
-local awayGoalTransparency = 1
-local originalHomeGoalTransparency = nil
-local originalAwayGoalTransparency = nil
-
-local ballTrajectoryEnabled = false
-local trajectoryBall = nil
-local trajectoryStateConnection = nil
-local lastVelocity = Vector3.zero
-local predicting = false
-local trajectoryFolder = Instance.new("Folder")
-trajectoryFolder.Name = "TrajectoryLine"
-trajectoryFolder.Parent = workspace
-
-local KICK_THRESHOLD = 8
-local SAMPLE_DELAY = 0.05
-local SIM_STEP = 0.05
-local SIM_DURATION = 1
-local LINE_LIFETIME = 2
-local LINE_THICKNESS = 0.15
-
-local originalHitboxSize = nil
-local originalHitboxTransparency = nil
-local originalTackleHitboxSize = nil
-local originalTackleHitboxTransparency = nil
-
-local ballTPEnabled = false
-local ballTPKeybind = Enum.KeyCode.LeftControl
-
-local selectedDribble = "Float"
-local dribbleEnabled = false
-local selectedSideDribble = "Flair Spin"
-local sideDribbleEnabled = false
-local selectedBallTheme = "Snowball"
-local ballThemeEnabled = false
-
-local cameraZoomEnabled = false
-local cameraZoomValue = 20
-
--- ==== FUNKCJE AKTUALIZUJĄCE ====
-local function clearTrajectoryLine()
-    for _, child in ipairs(trajectoryFolder:GetChildren()) do child:Destroy() end
-end
-
-local function updateDribble()
-    if dribbleEnabled then player:SetAttribute("EquippedDribble", selectedDribble)
-    else player:SetAttribute("EquippedDribble", "None") end
-end
-
-local function updateSideDribble()
-    if sideDribbleEnabled then player:SetAttribute("EquippedSideDribble", selectedSideDribble)
-    else player:SetAttribute("EquippedSideDribble", "None") end
-end
-
-local function updateBallTheme()
-    if ballThemeEnabled then player:SetAttribute("EquippedBallTheme", selectedBallTheme)
-    else player:SetAttribute("EquippedBallTheme", "None") end
-end
-
-local function updateHitbox()
-    local character = player.Character
-    if not character then return end
-    local hitbox = character:FindFirstChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if hitboxEnabled then
-            if not originalHitboxSize then originalHitboxSize = hitbox.Size end
-            if not originalHitboxTransparency then originalHitboxTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(hitboxX, hitboxY, hitboxZ)
-            hitbox.Transparency = hitboxTransparency
-        else
-            if originalHitboxSize then hitbox.Size = originalHitboxSize end
-            if originalHitboxTransparency then hitbox.Transparency = originalHitboxTransparency end
-        end
-    end
-end
-
-local function updateTackleHitbox()
-    local character = player.Character
-    if not character then return end
-    local tackleHitbox = character:FindFirstChild("TackleHitbox")
-    if tackleHitbox and tackleHitbox:IsA("BasePart") then
-        if tackleHitboxEnabled then
-            if not originalTackleHitboxSize then originalTackleHitboxSize = tackleHitbox.Size end
-            if not originalTackleHitboxTransparency then originalTackleHitboxTransparency = tackleHitbox.Transparency end
-            tackleHitbox.Size = Vector3.new(tackleHitboxX, tackleHitboxY, tackleHitboxZ)
-            tackleHitbox.Transparency = tackleHitboxTransparency
-        else
-            if originalTackleHitboxSize then tackleHitbox.Size = originalTackleHitboxSize end
-            if originalTackleHitboxTransparency then tackleHitbox.Transparency = originalTackleHitboxTransparency end
-        end
-    end
-end
-
-local function findStadiumRoot()
-    for _, obj in ipairs(workspace:GetChildren()) do
-        if obj.Name:match("^Stadium") then return obj end
-    end
-    return nil
-end
-
-local function updateHomeGoalHitbox()
-    local root = findStadiumRoot()
-    if not root then return end
-    local teams = root:FindFirstChild("Teams")
-    local home = teams and teams:FindFirstChild("Home")
-    local goal = home and home:FindFirstChild("Goal")
-    local hitbox = goal and goal:FindFirstChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if homeGoalHitboxEnabled then
-            if not originalHomeGoalHitboxSize then originalHomeGoalHitboxSize = hitbox.Size end
-            if not originalHomeGoalTransparency then originalHomeGoalTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(homeGoalHitboxX, homeGoalHitboxY, homeGoalHitboxZ)
-            hitbox.Transparency = homeGoalTransparency
-        else
-            if originalHomeGoalHitboxSize then hitbox.Size = originalHomeGoalHitboxSize end
-            if originalHomeGoalTransparency then hitbox.Transparency = originalHomeGoalTransparency end
-        end
-    end
-end
-
-local function updateAwayGoalHitbox()
-    local root = findStadiumRoot()
-    if not root then return end
-    local teams = root:FindFirstChild("Teams")
-    local away = teams and teams:FindFirstChild("Away")
-    local goal = away and away:FindFirstChild("Goal")
-    local hitbox = goal and goal:FindFirstChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if awayGoalHitboxEnabled then
-            if not originalAwayGoalHitboxSize then originalAwayGoalHitboxSize = hitbox.Size end
-            if not originalAwayGoalTransparency then originalAwayGoalTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(awayGoalHitboxX, awayGoalHitboxY, awayGoalHitboxZ)
-            hitbox.Transparency = awayGoalTransparency
-        else
-            if originalAwayGoalHitboxSize then hitbox.Size = originalAwayGoalHitboxSize end
-            if originalAwayGoalTransparency then hitbox.Transparency = originalAwayGoalTransparency end
-        end
-    end
-end
-
-local function updateWalkSpeed()
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChild("Humanoid")
-    if not humanoid then return end
-    if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
-    if speedConnection then speedConnection:Disconnect(); speedConnection = nil end
-    if walkSpeedEnabled then
-        speedConnection = RunService.RenderStepped:Connect(function()
-            if humanoid.Parent and humanoid.WalkSpeed ~= walkSpeedValue then
-                humanoid.WalkSpeed = walkSpeedValue
-            end
-        end)
+    ensureFolder()
+    if isfolder and isfolder(CONFIG_FOLDER) then
+        return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
     else
-        humanoid.WalkSpeed = originalWalkSpeed
+        return "KSG_HUB_config_" .. tostring(slot) .. ".json"
     end
-end
-
-local function updateJumpPower()
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChild("Humanoid")
-    if not humanoid then return end
-    if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
-    if jumpConnection then jumpConnection:Disconnect(); jumpConnection = nil end
-    if jumpPowerEnabled then
-        jumpConnection = RunService.RenderStepped:Connect(function()
-            if humanoid.Parent and humanoid.JumpPower ~= jumpPowerValue then
-                humanoid.JumpPower = jumpPowerValue
-            end
-        end)
-    else
-        humanoid.JumpPower = originalJumpPower
-    end
-end
-
-local function updateCameraMaxZoomDistance()
-    if cameraZoomEnabled then player.CameraMaxZoomDistance = cameraZoomValue
-    else player.CameraMaxZoomDistance = 20 end
 end
 
 local function collectConfig()
@@ -536,6 +483,45 @@ local function applyConfig(cfg)
     applyNotificationBlock()
     applyTheme(currentThemeName, currentCustomColor)
 
+    -- Zaktualizuj elementy UI
+    setElementValue("BallTP", ballTPEnabled)
+    setElementValue("BallTrajectoryToggle", ballTrajectoryEnabled)
+    setElementValue("WalkspeedToggle", walkSpeedEnabled)
+    setElementValue("WalkspeedValue", tostring(walkSpeedValue))
+    setElementValue("JumpPowerToggle", jumpPowerEnabled)
+    setElementValue("JumpPowerValue", tostring(jumpPowerValue))
+    setElementValue("CameraMaxZoomToggle", cameraZoomEnabled)
+    setElementValue("CameraMaxZoomValue", tostring(cameraZoomValue))
+    setElementValue("HitboxToggle", hitboxEnabled)
+    setElementValue("HitboxX", tostring(hitboxX))
+    setElementValue("HitboxY", tostring(hitboxY))
+    setElementValue("HitboxZ", tostring(hitboxZ))
+    setElementValue("HitboxTransparency", tostring(hitboxTransparency))
+    setElementValue("TackleHitboxToggle", tackleHitboxEnabled)
+    setElementValue("TackleHitboxX", tostring(tackleHitboxX))
+    setElementValue("TackleHitboxY", tostring(tackleHitboxY))
+    setElementValue("TackleHitboxZ", tostring(tackleHitboxZ))
+    setElementValue("TackleHitboxTransparency", tostring(tackleHitboxTransparency))
+    setElementValue("HomeGoalHitboxToggle", homeGoalHitboxEnabled)
+    setElementValue("HomeGoalHitboxX", tostring(homeGoalHitboxX))
+    setElementValue("HomeGoalHitboxY", tostring(homeGoalHitboxY))
+    setElementValue("HomeGoalHitboxZ", tostring(homeGoalHitboxZ))
+    setElementValue("HomeGoalTransparency", tostring(homeGoalTransparency))
+    setElementValue("AwayGoalHitboxToggle", awayGoalHitboxEnabled)
+    setElementValue("AwayGoalHitboxX", tostring(awayGoalHitboxX))
+    setElementValue("AwayGoalHitboxY", tostring(awayGoalHitboxY))
+    setElementValue("AwayGoalHitboxZ", tostring(awayGoalHitboxZ))
+    setElementValue("AwayGoalTransparency", tostring(awayGoalTransparency))
+    setElementValue("DribblesToggle", dribbleEnabled)
+    setElementValue("DribbleDropdown", selectedDribble)
+    setElementValue("SideDribblesToggle", sideDribbleEnabled)
+    setElementValue("SideDribbleDropdown", selectedSideDribble)
+    setElementValue("BallThemeToggle", ballThemeEnabled)
+    setElementValue("BallThemeDropdown", selectedBallTheme)
+    setElementValue("DisableAllNotifications", notificationsDisabled)
+    setElementValue("ThemeDropdown", currentThemeName)
+    setElementValue("CustomColorHex", currentCustomColor)
+
     if Rayfield.SetFlags then
         pcall(function()
             Rayfield:SetFlags({
@@ -581,12 +567,6 @@ local function applyConfig(cfg)
     end
 end
 
-local function refreshSlotDropdown()
-    if slotDropdownRef then
-        pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
-    end
-end
-
 local function saveConfigSlot(slot, name)
     ensureFolder()
     local data = {
@@ -596,42 +576,60 @@ local function saveConfigSlot(slot, name)
     }
     local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
     if not ok then return false, "JSON encoding failed" end
-    local writeOk, writeErr = pcall(function() writefile(getConfigPath(slot), encoded) end)
-    if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
+    local path = getConfigPath(slot)
+    local writeOk, writeErr = pcall(function() writefile(path, encoded) end)
+    if not writeOk then
+        return false, "File write failed: " .. tostring(writeErr)
+    end
     slotNames[slot] = data.name
-    refreshSlotDropdown()
+    if slotDropdownRef then
+        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
+        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
+    end
     return true, "Saved: " .. data.name
 end
 
 local function loadConfigSlot(slot)
-    ensureFolder()
     local path = getConfigPath(slot)
-    if not isfile or not isfile(path) then return false, "No saved config in slot " .. tostring(slot) end
+    local isFileOk, isFile = pcall(function() return isfile(path) end)
+    if not isFileOk or not isFile then
+        return false, "No saved config in slot " .. tostring(slot)
+    end
     local ok, content = pcall(function() return readfile(path) end)
     if not ok then return false, "File read failed" end
     local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if not decodeOk or type(data) ~= "table" then return false, "Corrupted config file" end
+    if not decodeOk or type(data) ~= "table" then
+        return false, "Corrupted config file"
+    end
     applyConfig(data.settings or data)
     if data.name then slotNames[slot] = data.name end
-    refreshSlotDropdown()
+    if slotDropdownRef then
+        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
+        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
+    end
     return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
 end
 
 local function deleteConfigSlot(slot)
-    ensureFolder()
     local path = getConfigPath(slot)
-    if not isfile or not isfile(path) then return false, "Slot is empty" end
+    local isFileOk, isFile = pcall(function() return isfile(path) end)
+    if not isFileOk or not isFile then
+        return false, "Slot is empty"
+    end
     local ok, err = pcall(function() delfile(path) end)
     if not ok then return false, "Delete failed: " .. tostring(err) end
     slotNames[slot] = "Slot " .. tostring(slot)
-    refreshSlotDropdown()
+    if slotDropdownRef then
+        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
+        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
+    end
     return true, "Deleted slot " .. tostring(slot)
 end
 
 local function getConfigSlotInfo(slot)
-    ensureFolder()
     local path = getConfigPath(slot)
-    if not isfile or not isfile(path) then return nil end
+    local isFileOk, isFile = pcall(function() return isfile(path) end)
+    if not isFileOk or not isFile then return nil end
     local ok, content = pcall(function() return readfile(path) end)
     if not ok then return nil end
     local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
@@ -791,10 +789,11 @@ end)
 local MiscTab = Window:CreateTab("Misc", "list")
 local Section = MiscTab:CreateSection("Ball TP")
 
-MiscTab:CreateToggle({
+local ballTPToggle = MiscTab:CreateToggle({
     Name = "Ball TP", CurrentValue = false, Flag = "BallTP",
     Callback = function(Value) ballTPEnabled = Value end,
 })
+storeElement("BallTP", ballTPToggle)
 
 MiscTab:CreateKeybind({
     Name = "Ball TP Keybind", CurrentKeybind = "LeftControl", HoldToInteract = false, Flag = "BallTPKeybind",
@@ -803,184 +802,212 @@ MiscTab:CreateKeybind({
 
 local BallTrajectorySection = MiscTab:CreateSection("Ball Trajectory")
 
-MiscTab:CreateToggle({
+local ballTrajToggle = MiscTab:CreateToggle({
     Name = "Ball Trajectory", CurrentValue = false, Flag = "BallTrajectoryToggle",
     Callback = function(Value) ballTrajectoryEnabled = Value; if not Value then clearTrajectoryLine() end end,
 })
+storeElement("BallTrajectoryToggle", ballTrajToggle)
 
 local WalkspeedSection = MiscTab:CreateSection("Walkspeed")
 
-MiscTab:CreateToggle({
+local wsToggle = MiscTab:CreateToggle({
     Name = "Walkspeed", CurrentValue = false, Flag = "WalkspeedToggle",
     Callback = function(Value) walkSpeedEnabled = Value; updateWalkSpeed() end,
 })
+storeElement("WalkspeedToggle", wsToggle)
 
-MiscTab:CreateInput({
+local wsInput = MiscTab:CreateInput({
     Name = "Walkspeed Value", CurrentValue = tostring(walkSpeedValue), PlaceholderText = "16",
     RemoveTextAfterFocusLost = false, Flag = "WalkspeedValue",
     Callback = function(Text) local value = tonumber(Text); if value then walkSpeedValue = value; updateWalkSpeed() end end,
 })
+storeElement("WalkspeedValue", wsInput)
 
 local Section = MiscTab:CreateSection("JumpPower")
 
-MiscTab:CreateToggle({
+local jpToggle = MiscTab:CreateToggle({
     Name = "JumpPower", CurrentValue = false, Flag = "JumpPowerToggle",
     Callback = function(Value) jumpPowerEnabled = Value; updateJumpPower() end,
 })
+storeElement("JumpPowerToggle", jpToggle)
 
-MiscTab:CreateInput({
+local jpInput = MiscTab:CreateInput({
     Name = "JumpPower Value", CurrentValue = tostring(jumpPowerValue), PlaceholderText = "50",
     RemoveTextAfterFocusLost = false, Flag = "JumpPowerValue",
     Callback = function(Text) local value = tonumber(Text); if value then jumpPowerValue = value; updateJumpPower() end end,
 })
+storeElement("JumpPowerValue", jpInput)
 
 local CameraZoomSection = MiscTab:CreateSection("Camera Zoom")
 
-MiscTab:CreateToggle({
+local czToggle = MiscTab:CreateToggle({
     Name = "Camera Max Zoom", CurrentValue = false, Flag = "CameraMaxZoomToggle",
     Callback = function(Value) cameraZoomEnabled = Value; updateCameraMaxZoomDistance() end,
 })
+storeElement("CameraMaxZoomToggle", czToggle)
 
-MiscTab:CreateInput({
+local czInput = MiscTab:CreateInput({
     Name = "Camera Max Zoom Distance", CurrentValue = tostring(cameraZoomValue), PlaceholderText = "20",
     RemoveTextAfterFocusLost = false, Flag = "CameraMaxZoomValue",
     Callback = function(Text) local value = tonumber(Text); if value and value >= 0 then cameraZoomValue = value; updateCameraMaxZoomDistance() end end,
 })
+storeElement("CameraMaxZoomValue", czInput)
 
 local HitboxTab = Window:CreateTab("Hitbox", "box")
 local HitboxSection = HitboxTab:CreateSection("Hitbox")
 
-HitboxTab:CreateToggle({
+local hbToggle = HitboxTab:CreateToggle({
    Name = "Hitbox", CurrentValue = false, Flag = "HitboxToggle",
    Callback = function(Value) hitboxEnabled = Value; updateHitbox() end,
 })
+storeElement("HitboxToggle", hbToggle)
 
-HitboxTab:CreateInput({
+local hbX = HitboxTab:CreateInput({
    Name = "Hitbox (X)", CurrentValue = tostring(hitboxX), PlaceholderText = "4.521",
    RemoveTextAfterFocusLost = false, Flag = "HitboxX",
    Callback = function(Text) local v = tonumber(Text); if v then hitboxX = v; updateHitbox() end end,
 })
+storeElement("HitboxX", hbX)
 
-HitboxTab:CreateInput({
+local hbY = HitboxTab:CreateInput({
    Name = "Hitbox (Y)", CurrentValue = tostring(hitboxY), PlaceholderText = "5.73",
    RemoveTextAfterFocusLost = false, Flag = "HitboxY",
    Callback = function(Text) local v = tonumber(Text); if v then hitboxY = v; updateHitbox() end end,
 })
+storeElement("HitboxY", hbY)
 
-HitboxTab:CreateInput({
+local hbZ = HitboxTab:CreateInput({
    Name = "Hitbox (Z)", CurrentValue = tostring(hitboxZ), PlaceholderText = "2.398",
    RemoveTextAfterFocusLost = false, Flag = "HitboxZ",
    Callback = function(Text) local v = tonumber(Text); if v then hitboxZ = v; updateHitbox() end end,
 })
+storeElement("HitboxZ", hbZ)
 
-HitboxTab:CreateInput({
+local hbT = HitboxTab:CreateInput({
    Name = "Hitbox Transparency", CurrentValue = tostring(hitboxTransparency), PlaceholderText = "1",
    RemoveTextAfterFocusLost = false, Flag = "HitboxTransparency",
    Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then hitboxTransparency = v; updateHitbox() end end,
 })
+storeElement("HitboxTransparency", hbT)
 
 local TackleSection = HitboxTab:CreateSection("TackleHitbox")
 
-HitboxTab:CreateToggle({
+local thToggle = HitboxTab:CreateToggle({
    Name = "TackleHitbox", CurrentValue = false, Flag = "TackleHitboxToggle",
    Callback = function(Value) tackleHitboxEnabled = Value; updateTackleHitbox() end,
 })
+storeElement("TackleHitboxToggle", thToggle)
 
-HitboxTab:CreateInput({
+local thX = HitboxTab:CreateInput({
    Name = "TackleHitbox (X)", CurrentValue = tostring(tackleHitboxX), PlaceholderText = "2.57",
    RemoveTextAfterFocusLost = false, Flag = "TackleHitboxX",
    Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxX = v; updateTackleHitbox() end end,
 })
+storeElement("TackleHitboxX", thX)
 
-HitboxTab:CreateInput({
+local thY = HitboxTab:CreateInput({
    Name = "TackleHitbox (Y)", CurrentValue = tostring(tackleHitboxY), PlaceholderText = "5.73",
    RemoveTextAfterFocusLost = false, Flag = "TackleHitboxY",
    Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxY = v; updateTackleHitbox() end end,
 })
+storeElement("TackleHitboxY", thY)
 
-HitboxTab:CreateInput({
+local thZ = HitboxTab:CreateInput({
    Name = "TackleHitbox (Z)", CurrentValue = tostring(tackleHitboxZ), PlaceholderText = "2.064",
    RemoveTextAfterFocusLost = false, Flag = "TackleHitboxZ",
    Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxZ = v; updateTackleHitbox() end end,
 })
+storeElement("TackleHitboxZ", thZ)
 
-HitboxTab:CreateInput({
+local thT = HitboxTab:CreateInput({
    Name = "TackleHitbox Transparency", CurrentValue = tostring(tackleHitboxTransparency), PlaceholderText = "1",
    RemoveTextAfterFocusLost = false, Flag = "TackleHitboxTransparency",
    Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then tackleHitboxTransparency = v; updateTackleHitbox() end end,
 })
+storeElement("TackleHitboxTransparency", thT)
 
 local HomeGoalSection = HitboxTab:CreateSection("Home Goal Hitbox")
 
-HitboxTab:CreateToggle({
+local hgToggle = HitboxTab:CreateToggle({
     Name = "Home Goal Hitbox", CurrentValue = false, Flag = "HomeGoalHitboxToggle",
     Callback = function(Value) homeGoalHitboxEnabled = Value; updateHomeGoalHitbox() end,
 })
+storeElement("HomeGoalHitboxToggle", hgToggle)
 
-HitboxTab:CreateInput({
+local hgX = HitboxTab:CreateInput({
     Name = "Home Goal Hitbox (X)", CurrentValue = tostring(homeGoalHitboxX), PlaceholderText = "31.327",
     RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxX",
     Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxX = v; updateHomeGoalHitbox() end end,
 })
+storeElement("HomeGoalHitboxX", hgX)
 
-HitboxTab:CreateInput({
+local hgY = HitboxTab:CreateInput({
     Name = "Home Goal Hitbox (Y)", CurrentValue = tostring(homeGoalHitboxY), PlaceholderText = "11.278",
     RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxY",
     Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxY = v; updateHomeGoalHitbox() end end,
 })
+storeElement("HomeGoalHitboxY", hgY)
 
-HitboxTab:CreateInput({
+local hgZ = HitboxTab:CreateInput({
     Name = "Home Goal Hitbox (Z)", CurrentValue = tostring(homeGoalHitboxZ), PlaceholderText = "8.289",
     RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxZ",
     Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxZ = v; updateHomeGoalHitbox() end end,
 })
+storeElement("HomeGoalHitboxZ", hgZ)
 
-HitboxTab:CreateInput({
+local hgT = HitboxTab:CreateInput({
     Name = "Home Goal Transparency", CurrentValue = tostring(homeGoalTransparency), PlaceholderText = "1",
     RemoveTextAfterFocusLost = false, Flag = "HomeGoalTransparency",
     Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then homeGoalTransparency = v; updateHomeGoalHitbox() end end,
 })
+storeElement("HomeGoalTransparency", hgT)
 
 local AwayGoalSection = HitboxTab:CreateSection("Away Goal Hitbox")
 
-HitboxTab:CreateToggle({
+local agToggle = HitboxTab:CreateToggle({
     Name = "Away Goal Hitbox", CurrentValue = false, Flag = "AwayGoalHitboxToggle",
     Callback = function(Value) awayGoalHitboxEnabled = Value; updateAwayGoalHitbox() end,
 })
+storeElement("AwayGoalHitboxToggle", agToggle)
 
-HitboxTab:CreateInput({
+local agX = HitboxTab:CreateInput({
     Name = "Away Goal Hitbox (X)", CurrentValue = tostring(awayGoalHitboxX), PlaceholderText = "31.327",
     RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxX",
     Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxX = v; updateAwayGoalHitbox() end end,
 })
+storeElement("AwayGoalHitboxX", agX)
 
-HitboxTab:CreateInput({
+local agY = HitboxTab:CreateInput({
     Name = "Away Goal Hitbox (Y)", CurrentValue = tostring(awayGoalHitboxY), PlaceholderText = "11.278",
     RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxY",
     Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxY = v; updateAwayGoalHitbox() end end,
 })
+storeElement("AwayGoalHitboxY", agY)
 
-HitboxTab:CreateInput({
+local agZ = HitboxTab:CreateInput({
     Name = "Away Goal Hitbox (Z)", CurrentValue = tostring(awayGoalHitboxZ), PlaceholderText = "8.289",
     RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxZ",
     Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxZ = v; updateAwayGoalHitbox() end end,
 })
+storeElement("AwayGoalHitboxZ", agZ)
 
-HitboxTab:CreateInput({
+local agT = HitboxTab:CreateInput({
     Name = "Away Goal Transparency", CurrentValue = tostring(awayGoalTransparency), PlaceholderText = "1",
     RemoveTextAfterFocusLost = false, Flag = "AwayGoalTransparency",
     Callback = function(Text) local v = tonumber(Text); if v and v >= 0 and v <= 1 then awayGoalTransparency = v; updateAwayGoalHitbox() end end,
 })
+storeElement("AwayGoalTransparency", agT)
 
 local CosmeticsTab = Window:CreateTab("Cosmetics", "palette")
 local DribblesSection = CosmeticsTab:CreateSection("Dribbles")
 
-CosmeticsTab:CreateToggle({
+local drToggle = CosmeticsTab:CreateToggle({
     Name = "Enable Dribbles", CurrentValue = false, Flag = "DribblesToggle",
     Callback = function(Value) dribbleEnabled = Value; updateDribble() end,
 })
+storeElement("DribblesToggle", drToggle)
 
-CosmeticsTab:CreateDropdown({
+local drDropdown = CosmeticsTab:CreateDropdown({
     Name = "Select Dribble",
     Options = {
         "Float", "Penguin Slide", "Front Flip", "Flip", "WC26 Trophy Dribble",
@@ -992,15 +1019,17 @@ CosmeticsTab:CreateDropdown({
     CurrentOption = {"Float"}, MultipleOptions = false, Flag = "DribbleDropdown",
     Callback = function(Options) selectedDribble = Options[1]; updateDribble() end,
 })
+storeElement("DribbleDropdown", drDropdown)
 
 local SideDribblesSection = CosmeticsTab:CreateSection("Side Dribbles")
 
-CosmeticsTab:CreateToggle({
+local sdrToggle = CosmeticsTab:CreateToggle({
     Name = "Enable Side Dribbles", CurrentValue = false, Flag = "SideDribblesToggle",
     Callback = function(Value) sideDribbleEnabled = Value; updateSideDribble() end,
 })
+storeElement("SideDribblesToggle", sdrToggle)
 
-CosmeticsTab:CreateDropdown({
+local sdrDropdown = CosmeticsTab:CreateDropdown({
     Name = "Select Side Dribble",
     Options = {
         "Flair Spin", "Heel to Ball Roll", "Juke", "Hocus Pocus",
@@ -1011,15 +1040,17 @@ CosmeticsTab:CreateDropdown({
     CurrentOption = {"Flair Spin"}, MultipleOptions = false, Flag = "SideDribbleDropdown",
     Callback = function(Options) selectedSideDribble = Options[1]; updateSideDribble() end,
 })
+storeElement("SideDribbleDropdown", sdrDropdown)
 
 local BallThemesSection = CosmeticsTab:CreateSection("Ball Themes")
 
-CosmeticsTab:CreateToggle({
+local btToggle = CosmeticsTab:CreateToggle({
     Name = "Enable Ball Theme", CurrentValue = false, Flag = "BallThemeToggle",
     Callback = function(Value) ballThemeEnabled = Value; updateBallTheme() end,
 })
+storeElement("BallThemeToggle", btToggle)
 
-CosmeticsTab:CreateDropdown({
+local btDropdown = CosmeticsTab:CreateDropdown({
     Name = "Select Ball Theme",
     Options = {
         "Snowball", "Fireball", "Celestial Awakening Ball", "Inferno Dragon Ball",
@@ -1038,18 +1069,20 @@ CosmeticsTab:CreateDropdown({
     CurrentOption = {"Snowball"}, MultipleOptions = false, Flag = "BallThemeDropdown",
     Callback = function(Options) selectedBallTheme = Options[1]; updateBallTheme() end,
 })
+storeElement("BallThemeDropdown", btDropdown)
 
 local SettingsTab = Window:CreateTab("Settings", "settings")
 local NotificationsSection = SettingsTab:CreateSection("Notifications")
 
-SettingsTab:CreateToggle({
+local notifToggle = SettingsTab:CreateToggle({
     Name = "Disable All Notifications", CurrentValue = false, Flag = "DisableAllNotifications",
     Callback = function(Value) notificationsDisabled = Value; applyNotificationBlock() end,
 })
+storeElement("DisableAllNotifications", notifToggle)
 
 local AppearanceSection = SettingsTab:CreateSection("Appearance")
 
-SettingsTab:CreateDropdown({
+local themeDropdown = SettingsTab:CreateDropdown({
     Name = "UI Color Theme",
     Options = {
         "Gray", "Amethyst", "Ocean", "Emerald", "Crimson", "Sunset",
@@ -1063,8 +1096,9 @@ SettingsTab:CreateDropdown({
         applyTheme(currentThemeName, "")
     end,
 })
+storeElement("ThemeDropdown", themeDropdown)
 
-SettingsTab:CreateInput({
+local colorInput = SettingsTab:CreateInput({
     Name = "Custom Color (HEX)", CurrentValue = "", PlaceholderText = "#8A2BE2",
     RemoveTextAfterFocusLost = false, Flag = "CustomColorHex",
     Callback = function(Text)
@@ -1074,6 +1108,7 @@ SettingsTab:CreateInput({
         end
     end,
 })
+storeElement("CustomColorHex", colorInput)
 
 local ConfigTab = Window:CreateTab("Config", "save")
 local ConfigSection = ConfigTab:CreateSection("Configuration Saving")
@@ -1092,6 +1127,7 @@ slotDropdownRef = ConfigTab:CreateDropdown({
         end
     end,
 })
+storeElement("ConfigSlotDropdown", slotDropdownRef)
 
 ConfigTab:CreateInput({
     Name = "Config Name", CurrentValue = configName, PlaceholderText = "My Config",
@@ -1150,13 +1186,29 @@ AboutTab:CreateParagraph({
 })
 
 -- ============================================================
--- POST-UI (bez pętli co 1 s – żeby nie zamulać)
+-- POST-UI
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
     applyTheme(currentThemeName, currentCustomColor)
+    -- Hook na nowo dodawane elementy Rayfield UI
+    rayfieldGui = rayfieldGui or findRayfieldGui()
+    if rayfieldGui then
+        rayfieldGui.DescendantAdded:Connect(function(obj)
+            task.defer(function()
+                local p = getPalette(currentThemeName, currentCustomColor)
+                paintObject(obj, p)
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                    pcall(function()
+                        if obj.Text == "button" then obj.Text = "" end
+                        if obj.Text:lower():find("rayfield") then obj.Text = "Rafa" end
+                    end)
+                end
+            end)
+        end)
+    end
 end)
 
 -- ============================================================
