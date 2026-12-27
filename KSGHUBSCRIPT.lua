@@ -6,20 +6,16 @@ local Window = Rayfield:CreateWindow({
    LoadingTitle = "Best FSS scripts",
    LoadingSubtitle = "by LazixRobloxx",
    ShowText = "Rafa",
-
+   Theme = "Gray",
    ToggleUIKeybind = "K",
-
    DisableRayfieldPrompts = true,
    DisableBuildWarnings = true,
-
    ConfigurationSaving = {
       Enabled = false,
       FolderName = "LazixRobloxx",
       FileName = "Ksg script"
    },
-
    KeySystem = false,
-
    KeySettings = {
       Title = "Lazix Keys",
       Subtitle = "Key System",
@@ -36,7 +32,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
-
 local player = Players.LocalPlayer
 
 -- ============================================================
@@ -44,7 +39,6 @@ local player = Players.LocalPlayer
 -- ============================================================
 local notificationsDisabled = false
 local originalRayfieldNotify = Rayfield.Notify
-
 Rayfield.Notify = function(self, ...)
     if notificationsDisabled then return end
     return originalRayfieldNotify(self, ...)
@@ -70,66 +64,31 @@ end
 -- ============================================================
 -- THEME / COLOR SYSTEM
 -- ============================================================
-local currentThemeName = "Amethyst"
+local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local THEME_COLORS = {
-    Amethyst   = Color3.fromRGB(138, 43, 226),
-    Ocean      = Color3.fromRGB(0, 119, 255),
-    Emerald    = Color3.fromRGB(0, 180, 120),
-    Crimson    = Color3.fromRGB(220, 40, 60),
-    Sunset     = Color3.fromRGB(255, 120, 40),
-    Rose       = Color3.fromRGB(255, 80, 140),
-    Midnight   = Color3.fromRGB(60, 60, 120),
-    Forest     = Color3.fromRGB(40, 140, 60),
-    Gold       = Color3.fromRGB(220, 180, 40),
-    Ice        = Color3.fromRGB(120, 220, 255),
-    Monochrome = Color3.fromRGB(160, 160, 160),
-    Lavender   = Color3.fromRGB(180, 140, 255),
-    Neon       = Color3.fromRGB(0, 255, 180),
-    Dark       = Color3.fromRGB(70, 70, 70),
-}
-
 local function applyTheme(themeName, customHex)
-    local accent = THEME_COLORS[themeName] or THEME_COLORS.Amethyst
-
-    if customHex and customHex ~= "" then
-        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
-        if ok and color then accent = color end
-    end
-
     if themeName and themeName ~= "" then
         pcall(function() Rayfield:SetTheme(themeName) end)
     end
-
-    pcall(function()
-        if Rayfield.ModifyTheme then
-            Rayfield:ModifyTheme({
-                { "Accent", accent },
-                { "AccentDark", accent:Lerp(Color3.new(0,0,0), 0.35) },
-                { "AccentLight", accent:Lerp(Color3.new(1,1,1), 0.35) },
-            })
-        elseif Rayfield.SetTheme then
-            Rayfield:SetTheme({
-                Accent = accent,
-                AccentDark = accent:Lerp(Color3.new(0,0,0), 0.35),
-                AccentLight = accent:Lerp(Color3.new(1,1,1), 0.35),
-            })
-        end
-    end)
-
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
-                local isAccent = false
-                pcall(function()
-                    isAccent = obj:GetAttribute("RayfieldAccent") == true
-                end)
-                if isAccent and obj.BackgroundColor3 then
-                    pcall(function() obj.BackgroundColor3 = accent end)
+    if customHex and customHex ~= "" then
+        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
+        if ok and color then
+            pcall(function()
+                if Rayfield.ModifyTheme then
+                    Rayfield:ModifyTheme({
+                        { "Accent", color },
+                        { "AccentDark", color:Lerp(Color3.new(0,0,0), 0.35) },
+                        { "AccentLight", color:Lerp(Color3.new(1,1,1), 0.35) },
+                    })
+                else
+                    Rayfield:SetTheme({
+                        Accent = color,
+                        AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
+                        AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
+                    })
                 end
-            end
+            end)
         end
     end
 end
@@ -164,9 +123,7 @@ local function applyWindowSize(w, h)
     currentW, currentH = clampWindowSize(w, h)
     local frame = findMainFrame()
     if frame then
-        pcall(function()
-            frame.Size = UDim2.new(0, currentW, 0, currentH)
-        end)
+        pcall(function() frame.Size = UDim2.new(0, currentW, 0, currentH) end)
     end
 end
 
@@ -176,11 +133,8 @@ local function stripButtonPlaceholders()
         for _, obj in ipairs(parent:GetDescendants()) do
             if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
                 pcall(function()
-                    if obj.Text == "button" then
-                        obj.Text = ""
-                    elseif obj.Text == "Rayfield" then
-                        obj.Text = "Rafa"
-                    end
+                    if obj.Text == "button" then obj.Text = ""
+                    elseif obj.Text == "Rayfield" then obj.Text = "Rafa" end
                 end)
             end
         end
@@ -190,7 +144,6 @@ end
 local function attachResizeHandle()
     local frame = findMainFrame()
     if not frame then return end
-
     local handle = Instance.new("TextButton")
     handle.Name = "KSGResizeHandle"
     handle.Size = UDim2.new(0, 18, 0, 18)
@@ -206,29 +159,21 @@ local function attachResizeHandle()
 
     local dragging = false
     local startMouse, startSize
-
     handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             startMouse = input.Position
             startSize = frame.AbsoluteSize
         end
     end)
-
     UserInputService.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.MouseMovement or
-            input.UserInputType == Enum.UserInputType.Touch
-        ) then
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - startMouse
             applyWindowSize(startSize.X + delta.X, startSize.Y + delta.Y)
         end
     end)
-
     UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
     end)
@@ -243,16 +188,13 @@ local selectedSlot = 1
 local configName = "My Config"
 
 local function ensureFolder()
-    if isfolder and not isfolder(CONFIG_FOLDER) then
-        makefolder(CONFIG_FOLDER)
-    end
+    if isfolder and not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
 end
-
 local function getConfigPath(slot)
     return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
 end
 
--- ==== ZMIENNE STANU (PRZED collectConfig/applyConfig) ====
+-- ==== ZMIENNE STANU ====
 local walkSpeedEnabled = false
 local walkSpeedValue = 16
 local originalWalkSpeed = nil
@@ -295,7 +237,6 @@ local trajectoryBall = nil
 local trajectoryStateConnection = nil
 local lastVelocity = Vector3.zero
 local predicting = false
-
 local trajectoryFolder = Instance.new("Folder")
 trajectoryFolder.Name = "TrajectoryLine"
 trajectoryFolder.Parent = workspace
@@ -327,33 +268,22 @@ local cameraZoomValue = 20
 
 -- ==== FUNKCJE AKTUALIZUJĄCE ====
 local function clearTrajectoryLine()
-    for _, child in ipairs(trajectoryFolder:GetChildren()) do
-        child:Destroy()
-    end
+    for _, child in ipairs(trajectoryFolder:GetChildren()) do child:Destroy() end
 end
 
 local function updateDribble()
-    if dribbleEnabled then
-        player:SetAttribute("EquippedDribble", selectedDribble)
-    else
-        player:SetAttribute("EquippedDribble", "None")
-    end
+    if dribbleEnabled then player:SetAttribute("EquippedDribble", selectedDribble)
+    else player:SetAttribute("EquippedDribble", "None") end
 end
 
 local function updateSideDribble()
-    if sideDribbleEnabled then
-        player:SetAttribute("EquippedSideDribble", selectedSideDribble)
-    else
-        player:SetAttribute("EquippedSideDribble", "None")
-    end
+    if sideDribbleEnabled then player:SetAttribute("EquippedSideDribble", selectedSideDribble)
+    else player:SetAttribute("EquippedSideDribble", "None") end
 end
 
 local function updateBallTheme()
-    if ballThemeEnabled then
-        player:SetAttribute("EquippedBallTheme", selectedBallTheme)
-    else
-        player:SetAttribute("EquippedBallTheme", "None")
-    end
+    if ballThemeEnabled then player:SetAttribute("EquippedBallTheme", selectedBallTheme)
+    else player:SetAttribute("EquippedBallTheme", "None") end
 end
 
 local function updateHitbox()
@@ -392,9 +322,7 @@ end
 
 local function findStadiumRoot()
     for _, obj in ipairs(workspace:GetChildren()) do
-        if obj.Name:match("^Stadium") then
-            return obj
-        end
+        if obj.Name:match("^Stadium") then return obj end
     end
     return nil
 end
@@ -445,10 +373,7 @@ local function updateWalkSpeed()
     local humanoid = character:FindFirstChild("Humanoid")
     if not humanoid then return end
     if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
-    if speedConnection then
-        speedConnection:Disconnect()
-        speedConnection = nil
-    end
+    if speedConnection then speedConnection:Disconnect(); speedConnection = nil end
     if walkSpeedEnabled then
         speedConnection = RunService.RenderStepped:Connect(function()
             if humanoid.Parent and humanoid.WalkSpeed ~= walkSpeedValue then
@@ -466,10 +391,7 @@ local function updateJumpPower()
     local humanoid = character:FindFirstChild("Humanoid")
     if not humanoid then return end
     if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
-    if jumpConnection then
-        jumpConnection:Disconnect()
-        jumpConnection = nil
-    end
+    if jumpConnection then jumpConnection:Disconnect(); jumpConnection = nil end
     if jumpPowerEnabled then
         jumpConnection = RunService.RenderStepped:Connect(function()
             if humanoid.Parent and humanoid.JumpPower ~= jumpPowerValue then
@@ -482,11 +404,8 @@ local function updateJumpPower()
 end
 
 local function updateCameraMaxZoomDistance()
-    if cameraZoomEnabled then
-        player.CameraMaxZoomDistance = cameraZoomValue
-    else
-        player.CameraMaxZoomDistance = 20
-    end
+    if cameraZoomEnabled then player.CameraMaxZoomDistance = cameraZoomValue
+    else player.CameraMaxZoomDistance = 20 end
 end
 
 local function collectConfig()
@@ -521,89 +440,69 @@ local function collectConfig()
         notificationsDisabled = notificationsDisabled,
         currentThemeName = currentThemeName,
         currentCustomColor = currentCustomColor,
-        windowWidth = currentW,
-        windowHeight = currentH,
     }
 end
 
 local function applyConfig(cfg)
     if type(cfg) ~= "table" then return end
-
     if cfg.ballTPEnabled ~= nil then ballTPEnabled = cfg.ballTPEnabled end
     if cfg.ballTPKeybind then
         local ok, key = pcall(function() return Enum.KeyCode[cfg.ballTPKeybind] end)
         if ok and key then ballTPKeybind = key end
     end
-
     if cfg.ballTrajectoryEnabled ~= nil then
         ballTrajectoryEnabled = cfg.ballTrajectoryEnabled
         if not ballTrajectoryEnabled then clearTrajectoryLine() end
     end
-
     if cfg.walkSpeedEnabled ~= nil then walkSpeedEnabled = cfg.walkSpeedEnabled end
     if cfg.walkSpeedValue ~= nil then walkSpeedValue = cfg.walkSpeedValue end
     updateWalkSpeed()
-
     if cfg.jumpPowerEnabled ~= nil then jumpPowerEnabled = cfg.jumpPowerEnabled end
     if cfg.jumpPowerValue ~= nil then jumpPowerValue = cfg.jumpPowerValue end
     updateJumpPower()
-
     if cfg.cameraZoomEnabled ~= nil then cameraZoomEnabled = cfg.cameraZoomEnabled end
     if cfg.cameraZoomValue ~= nil then cameraZoomValue = cfg.cameraZoomValue end
     updateCameraMaxZoomDistance()
-
     if cfg.hitboxEnabled ~= nil then hitboxEnabled = cfg.hitboxEnabled end
     if cfg.hitboxX ~= nil then hitboxX = cfg.hitboxX end
     if cfg.hitboxY ~= nil then hitboxY = cfg.hitboxY end
     if cfg.hitboxZ ~= nil then hitboxZ = cfg.hitboxZ end
     if cfg.hitboxTransparency ~= nil then hitboxTransparency = cfg.hitboxTransparency end
     updateHitbox()
-
     if cfg.tackleHitboxEnabled ~= nil then tackleHitboxEnabled = cfg.tackleHitboxEnabled end
     if cfg.tackleHitboxX ~= nil then tackleHitboxX = cfg.tackleHitboxX end
     if cfg.tackleHitboxY ~= nil then tackleHitboxY = cfg.tackleHitboxY end
     if cfg.tackleHitboxZ ~= nil then tackleHitboxZ = cfg.tackleHitboxZ end
     if cfg.tackleHitboxTransparency ~= nil then tackleHitboxTransparency = cfg.tackleHitboxTransparency end
     updateTackleHitbox()
-
     if cfg.homeGoalHitboxEnabled ~= nil then homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled end
     if cfg.homeGoalHitboxX ~= nil then homeGoalHitboxX = cfg.homeGoalHitboxX end
     if cfg.homeGoalHitboxY ~= nil then homeGoalHitboxY = cfg.homeGoalHitboxY end
     if cfg.homeGoalHitboxZ ~= nil then homeGoalHitboxZ = cfg.homeGoalHitboxZ end
     if cfg.homeGoalTransparency ~= nil then homeGoalTransparency = cfg.homeGoalTransparency end
     updateHomeGoalHitbox()
-
     if cfg.awayGoalHitboxEnabled ~= nil then awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled end
     if cfg.awayGoalHitboxX ~= nil then awayGoalHitboxX = cfg.awayGoalHitboxX end
     if cfg.awayGoalHitboxY ~= nil then awayGoalHitboxY = cfg.awayGoalHitboxY end
     if cfg.awayGoalHitboxZ ~= nil then awayGoalHitboxZ = cfg.awayGoalHitboxZ end
     if cfg.awayGoalTransparency ~= nil then awayGoalTransparency = cfg.awayGoalTransparency end
     updateAwayGoalHitbox()
-
     if cfg.dribbleEnabled ~= nil then dribbleEnabled = cfg.dribbleEnabled end
     if cfg.selectedDribble ~= nil then selectedDribble = cfg.selectedDribble end
     updateDribble()
-
     if cfg.sideDribbleEnabled ~= nil then sideDribbleEnabled = cfg.sideDribbleEnabled end
     if cfg.selectedSideDribble ~= nil then selectedSideDribble = cfg.selectedSideDribble end
     updateSideDribble()
-
     if cfg.ballThemeEnabled ~= nil then ballThemeEnabled = cfg.ballThemeEnabled end
     if cfg.selectedBallTheme ~= nil then selectedBallTheme = cfg.selectedBallTheme end
     updateBallTheme()
-
     if cfg.notificationsDisabled ~= nil then
         notificationsDisabled = cfg.notificationsDisabled
         applyNotificationBlock()
     end
-
     if cfg.currentThemeName ~= nil then currentThemeName = cfg.currentThemeName end
     if cfg.currentCustomColor ~= nil then currentCustomColor = cfg.currentCustomColor end
     applyTheme(currentThemeName, currentCustomColor)
-
-    if cfg.windowWidth and cfg.windowHeight then
-        applyWindowSize(cfg.windowWidth, cfg.windowHeight)
-    end
 end
 
 local function saveConfigSlot(slot, name)
@@ -615,9 +514,7 @@ local function saveConfigSlot(slot, name)
     }
     local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
     if not ok then return false, "JSON encoding failed" end
-    local writeOk, writeErr = pcall(function()
-        writefile(getConfigPath(slot), encoded)
-    end)
+    local writeOk, writeErr = pcall(function() writefile(getConfigPath(slot), encoded) end)
     if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
     slotNames[slot] = data.name
     return true, "Saved: " .. data.name
@@ -626,15 +523,11 @@ end
 local function loadConfigSlot(slot)
     ensureFolder()
     local path = getConfigPath(slot)
-    if not isfile or not isfile(path) then
-        return false, "No saved config in slot " .. tostring(slot)
-    end
+    if not isfile or not isfile(path) then return false, "No saved config in slot " .. tostring(slot) end
     local ok, content = pcall(function() return readfile(path) end)
     if not ok then return false, "File read failed" end
     local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if not decodeOk or type(data) ~= "table" then
-        return false, "Corrupted config file"
-    end
+    if not decodeOk or type(data) ~= "table" then return false, "Corrupted config file" end
     applyConfig(data.settings or data)
     if data.name then slotNames[slot] = data.name end
     return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
@@ -643,9 +536,7 @@ end
 local function deleteConfigSlot(slot)
     ensureFolder()
     local path = getConfigPath(slot)
-    if not isfile or not isfile(path) then
-        return false, "Slot is empty"
-    end
+    if not isfile or not isfile(path) then return false, "Slot is empty" end
     local ok, err = pcall(function() delfile(path) end)
     if not ok then return false, "Delete failed: " .. tostring(err) end
     slotNames[slot] = "Slot " .. tostring(slot)
@@ -666,9 +557,7 @@ end
 local function loadSlotNames()
     for i = 1, 3 do
         local info = getConfigSlotInfo(i)
-        if info and info.name then
-            slotNames[i] = info.name
-        end
+        if info and info.name then slotNames[i] = info.name end
     end
 end
 
@@ -722,10 +611,7 @@ local function predictBallTrajectory()
     local position = trajectoryBall.Position
     local velocity = trajectoryBall.AssemblyLinearVelocity
     task.wait(SAMPLE_DELAY)
-    if not trajectoryBall or not trajectoryBall.Parent then
-        predicting = false
-        return
-    end
+    if not trajectoryBall or not trajectoryBall.Parent then predicting = false; return end
     local newVelocity = trajectoryBall.AssemblyLinearVelocity
     local acceleration = (newVelocity - velocity) / SAMPLE_DELAY
     drawBallTrajectory(position, velocity, acceleration)
@@ -733,28 +619,23 @@ local function predictBallTrajectory()
 end
 
 local function connectTrajectoryBall(ball)
-    if trajectoryStateConnection then
-        trajectoryStateConnection:Disconnect()
-        trajectoryStateConnection = nil
-    end
+    if trajectoryStateConnection then trajectoryStateConnection:Disconnect(); trajectoryStateConnection = nil end
     trajectoryBall = ball
     if not trajectoryBall then return end
     lastVelocity = trajectoryBall.AssemblyLinearVelocity
     local lastState = trajectoryBall:GetAttribute("State")
-    trajectoryStateConnection =
-        trajectoryBall:GetAttributeChangedSignal("State"):Connect(function()
-            local newState = trajectoryBall:GetAttribute("State")
-            if lastState == "Possessed" and newState ~= "Possessed" then
-                predictBallTrajectory()
-            end
-            lastState = newState
-        end)
+    trajectoryStateConnection = trajectoryBall:GetAttributeChangedSignal("State"):Connect(function()
+        local newState = trajectoryBall:GetAttribute("State")
+        if lastState == "Possessed" and newState ~= "Possessed" then
+            predictBallTrajectory()
+        end
+        lastState = newState
+    end)
 end
 
 local function getFootball()
     local function isFootball(obj)
-        return (obj:IsA("BasePart") or obj:IsA("Model"))
-            and obj.Name:match("^Football") ~= nil
+        return (obj:IsA("BasePart") or obj:IsA("Model")) and obj.Name:match("^Football") ~= nil
     end
     local misc = workspace:FindFirstChild("Misc")
     if misc then
@@ -1143,11 +1024,11 @@ local AppearanceSection = SettingsTab:CreateSection("Appearance")
 SettingsTab:CreateDropdown({
     Name = "UI Color Theme",
     Options = {
-        "Amethyst", "Ocean", "Emerald", "Crimson", "Sunset",
+        "Gray", "Amethyst", "Ocean", "Emerald", "Crimson", "Sunset",
         "Rose", "Midnight", "Forest", "Gold", "Ice",
         "Monochrome", "Lavender", "Neon", "Dark"
     },
-    CurrentOption = {"Amethyst"}, MultipleOptions = false, Flag = "ThemeDropdown",
+    CurrentOption = {"Gray"}, MultipleOptions = false, Flag = "ThemeDropdown",
     Callback = function(Options)
         currentThemeName = Options[1]
         currentCustomColor = ""
@@ -1164,20 +1045,6 @@ SettingsTab:CreateInput({
             applyTheme(currentThemeName, Text)
         end
     end,
-})
-
-local WindowSection = SettingsTab:CreateSection("Window Size")
-
-SettingsTab:CreateInput({
-    Name = "Window Width (min 480)", CurrentValue = tostring(currentW), PlaceholderText = "600",
-    RemoveTextAfterFocusLost = false, Flag = "WindowWidth",
-    Callback = function(Text) local v = tonumber(Text); if v then applyWindowSize(v, currentH) end end,
-})
-
-SettingsTab:CreateInput({
-    Name = "Window Height (min 320)", CurrentValue = tostring(currentH), PlaceholderText = "420",
-    RemoveTextAfterFocusLost = false, Flag = "WindowHeight",
-    Callback = function(Text) local v = tonumber(Text); if v then applyWindowSize(currentW, v) end end,
 })
 
 local ConfigTab = Window:CreateTab("Config", "save")
