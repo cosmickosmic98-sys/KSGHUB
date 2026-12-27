@@ -9,8 +9,6 @@ local Window = Rayfield:CreateWindow({
     showIcon = 0,
     showIconOnly = true,
     theme = "default",
-    minimizable = false,
-    minimizeKeybind = nil,
     configuration = {
         autoSave = false,
         autoLoad = false,
@@ -71,37 +69,58 @@ local function applyTheme(themeName, accentColor)
 end
 
 -- ============================================================
--- WYŁĄCZENIE MINIMALIZACJI (usuwa bańkę na dobre)
+-- RAYFIELD UI: MAIN FRAME + UKRYWANIE KULKI
 -- ============================================================
-local function disableMinimizeSystem()
+local rayfieldScreen = nil
+local mainFrame = nil
+
+local function findRayfieldUI()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            -- przycisk minimalizacji w title barze
-            if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-                local n = obj.Name:lower()
-                if n:find("minimiz") or n:find("collapse") or n:find("shrink") then
-                    pcall(function() obj:Destroy() end)
-                end
+        for _, obj in ipairs(parent:GetChildren()) do
+            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
+                rayfieldScreen = obj
+                break
             end
-            -- bańka / pigułka
-            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
-                local n = obj.Name:lower()
-                if n:find("bubble") or n:find("pill") or n:find("minimized") then
-                    pcall(function() obj:Destroy() end)
-                end
-            end
-            -- etykiety "Tap to show" / "Rayfield"
-            if obj:IsA("TextLabel") then
-                local t = obj.Text:lower()
-                if t:find("tap to show") or t:find("rayfield") then
-                    pcall(function() obj:Destroy() end)
-                end
+        end
+    end
+    if not rayfieldScreen then return end
+    -- znajdź główny frame okna
+    for _, obj in ipairs(rayfieldScreen:GetDescendants()) do
+        if obj:IsA("Frame") and (
+            obj.Name:lower():find("main") or
+            obj.Name:lower():find("window") or
+            obj.Name:lower():find("root")
+        ) then
+            mainFrame = obj
+            break
+        end
+    end
+end
+
+-- Ukrywa kulkę / pigułkę / collapsed pill – cokolwiek Rayfield wyświetla po schowaniu okna.
+-- Nie usuwamy elementów – tylko ukrywamy wszystko, co nie jest mainFrame i ma Visible = true.
+local function hideCollapsedPill()
+    if not rayfieldScreen then findRayfieldUI() end
+    if not rayfieldScreen then return end
+
+    for _, obj in ipairs(rayfieldScreen:GetDescendants()) do
+        if obj ~= mainFrame and not obj:IsDescendantOf(mainFrame) then
+            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") or obj:IsA("TextLabel") or obj:IsA("ImageLabel") then
+                pcall(function()
+                    if obj.Visible then
+                        obj.Visible = false
+                    end
+                    if obj.Active then
+                        obj.Active = false
+                    end
+                end)
             end
         end
     end
 end
 
+-- Podmiana napisów (button / Rayfield) – bez ruszania kulki
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -128,27 +147,11 @@ local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
 local currentW, currentH = 600, 420
 
-local function findMainFrame()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("Frame") and (
-                obj.Name:lower():find("main") or
-                obj.Name:lower():find("root") or
-                obj.Name:lower():find("window")
-            ) then
-                return obj
-            end
-        end
-    end
-    return nil
-end
-
 local function installEdgeResize()
-    local frame = findMainFrame()
-    if not frame then return end
-    if frame:GetAttribute("KSG_ResizeInstalled") then return end
-    frame:SetAttribute("KSG_ResizeInstalled", true)
+    findRayfieldUI()
+    if not mainFrame then return end
+    if mainFrame:GetAttribute("KSG_ResizeInstalled") then return end
+    mainFrame:SetAttribute("KSG_ResizeInstalled", true)
 
     local thickness = 6
     local sides = {
@@ -162,14 +165,14 @@ local function installEdgeResize()
         strip.Position = s.pos
         strip.BackgroundTransparency = 1
         strip.Active = true
-        strip.Parent = frame
+        strip.Parent = mainFrame
         local dragging = false
         local startMouse, startSize
         strip.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
                 startMouse = input.Position
-                startSize = frame.AbsoluteSize
+                startSize = mainFrame.AbsoluteSize
             end
         end)
         UserInputService.InputChanged:Connect(function(input)
@@ -178,7 +181,7 @@ local function installEdgeResize()
                 local w = math.clamp(startSize.X + delta.X * s.dirX, MIN_W, MAX_W)
                 local h = math.clamp(startSize.Y + delta.Y * s.dirY, MIN_H, MAX_H)
                 currentW, currentH = w, h
-                pcall(function() frame.Size = UDim2.new(0, w, 0, h) end)
+                pcall(function() mainFrame.Size = UDim2.new(0, w, 0, h) end)
             end
         end)
         UserInputService.InputEnded:Connect(function(input)
@@ -1211,9 +1214,10 @@ AboutTab:CreateText({
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
-    disableMinimizeSystem()
+    findRayfieldUI()
     replaceBranding()
     installEdgeResize()
+    hideCollapsedPill()
     applyTheme(currentTheme, nil)
     pcall(function()
         local flagVal = Window:Get("AutoLoadConfig")
@@ -1225,10 +1229,27 @@ task.defer(function()
     end)
 end)
 
--- Jednorazowe czyszczenie po 2s (bez pętli w tle – nie zacina gry)
-task.delay(2, function()
-    disableMinimizeSystem()
-    replaceBranding()
+-- K: przełącza widoczność głównego okna (bez kulki Rayfielda)
+local function toggleMainWindow()
+    findRayfieldUI()
+    if not mainFrame then return end
+    mainFrame.Visible = not mainFrame.Visible
+    if mainFrame.Visible then
+        -- przy pokazaniu upewnij się, że kulka jest ukryta
+        task.wait()
+        hideCollapsedPill()
+    else
+        -- przy ukryciu od razu ukryj kulkę
+        task.wait()
+        hideCollapsedPill()
+    end
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.K then
+        toggleMainWindow()
+    end
 end)
 
 -- ============================================================
