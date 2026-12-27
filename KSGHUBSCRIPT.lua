@@ -9,6 +9,8 @@ local Window = Rayfield:CreateWindow({
     showIcon = 0,
     showIconOnly = true,
     theme = "default",
+    minimizable = false,
+    minimizeKeybind = nil,
     configuration = {
         autoSave = false,
         autoLoad = false,
@@ -69,28 +71,30 @@ local function applyTheme(themeName, accentColor)
 end
 
 -- ============================================================
--- BRANDING + USUWANIE KULKI MINIMALIZACJI
+-- WYŁĄCZENIE MINIMALIZACJI (usuwa bańkę na dobre)
 -- ============================================================
-local function destroyMinimizeBubble()
+local function disableMinimizeSystem()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
+            -- przycisk minimalizacji w title barze
             if obj:IsA("TextButton") or obj:IsA("ImageButton") then
                 local n = obj.Name:lower()
-                local hasText = obj:IsA("TextButton") and (obj.Text:lower():find("tap") or obj.Text:lower():find("show"))
-                if n:find("minimiz") or n:find("bubble") or n:find("pill") or hasText then
+                if n:find("minimiz") or n:find("collapse") or n:find("shrink") then
                     pcall(function() obj:Destroy() end)
                 end
             end
-            if obj:IsA("Frame") then
+            -- bańka / pigułka
+            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
                 local n = obj.Name:lower()
-                if n:find("minimiz") or n:find("bubble") or n:find("pill") then
+                if n:find("bubble") or n:find("pill") or n:find("minimized") then
                     pcall(function() obj:Destroy() end)
                 end
             end
+            -- etykiety "Tap to show" / "Rayfield"
             if obj:IsA("TextLabel") then
                 local t = obj.Text:lower()
-                if t:find("rayfield") or t:find("tap to show") then
+                if t:find("tap to show") or t:find("rayfield") then
                     pcall(function() obj:Destroy() end)
                 end
             end
@@ -114,35 +118,6 @@ local function replaceBranding()
                 end)
             end
         end
-    end
-    destroyMinimizeBubble()
-end
-
--- Nasłuch nowo tworzonych obiektów – natychmiast usuwaj kulkę minimalizacji
-local function watchMinimizeBubble()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        parent.DescendantAdded:Connect(function(obj)
-            task.defer(function()
-                if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-                    local n = obj.Name:lower()
-                    local hasText = obj:IsA("TextButton") and (obj.Text:lower():find("tap") or obj.Text:lower():find("show"))
-                    if n:find("minimiz") or n:find("bubble") or n:find("pill") or hasText then
-                        pcall(function() obj:Destroy() end)
-                    end
-                elseif obj:IsA("Frame") then
-                    local n = obj.Name:lower()
-                    if n:find("minimiz") or n:find("bubble") or n:find("pill") then
-                        pcall(function() obj:Destroy() end)
-                    end
-                elseif obj:IsA("TextLabel") then
-                    local t = obj.Text:lower()
-                    if t:find("rayfield") or t:find("tap to show") then
-                        pcall(function() obj:Destroy() end)
-                    end
-                end
-            end)
-        end)
     end
 end
 
@@ -288,9 +263,7 @@ local ballThemeEnabled = false
 local cameraZoomEnabled = false
 local cameraZoomValue = 20
 
--- Auto-load (zapisywany toggle)
 local autoLoadEnabled = false
-local lastConfigName = ""
 
 -- ============================================================
 -- FUNKCJE GRY
@@ -1118,7 +1091,7 @@ configNameInput = ConfigTab:CreateInput({
     placeholder = "e.g. PvP Loadout",
     flag = "ConfigurationName",
     callback = function(text)
-        -- przechowujemy tylko w stanie, zapis używa pola
+        -- pole używane przy zapisie
     end,
 })
 
@@ -1238,10 +1211,10 @@ AboutTab:CreateText({
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
+    disableMinimizeSystem()
     replaceBranding()
     installEdgeResize()
     applyTheme(currentTheme, nil)
-    -- wczytaj Auto-Load z configu (jeśli zapisany)
     pcall(function()
         local flagVal = Window:Get("AutoLoadConfig")
         if flagVal == true then
@@ -1252,14 +1225,11 @@ task.defer(function()
     end)
 end)
 
-task.spawn(function()
-    while true do
-        task.wait(2)
-        replaceBranding()
-    end
+-- Jednorazowe czyszczenie po 2s (bez pętli w tle – nie zacina gry)
+task.delay(2, function()
+    disableMinimizeSystem()
+    replaceBranding()
 end)
-
-watchMinimizeBubble()
 
 -- ============================================================
 -- HEARTBEAT
