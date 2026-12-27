@@ -85,7 +85,6 @@ local function findRayfieldUI()
         end
     end
     if not rayfieldScreen then return end
-    -- znajdź główny frame okna
     for _, obj in ipairs(rayfieldScreen:GetDescendants()) do
         if obj:IsA("Frame") and (
             obj.Name:lower():find("main") or
@@ -98,29 +97,21 @@ local function findRayfieldUI()
     end
 end
 
--- Ukrywa kulkę / pigułkę / collapsed pill – cokolwiek Rayfield wyświetla po schowaniu okna.
--- Nie usuwamy elementów – tylko ukrywamy wszystko, co nie jest mainFrame i ma Visible = true.
 local function hideCollapsedPill()
     if not rayfieldScreen then findRayfieldUI() end
     if not rayfieldScreen then return end
-
     for _, obj in ipairs(rayfieldScreen:GetDescendants()) do
         if obj ~= mainFrame and not obj:IsDescendantOf(mainFrame) then
             if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") or obj:IsA("TextLabel") or obj:IsA("ImageLabel") then
                 pcall(function()
-                    if obj.Visible then
-                        obj.Visible = false
-                    end
-                    if obj.Active then
-                        obj.Active = false
-                    end
+                    if obj.Visible then obj.Visible = false end
+                    if obj.Active then obj.Active = false end
                 end)
             end
         end
     end
 end
 
--- Podmiana napisów (button / Rayfield) – bez ruszania kulki
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -267,6 +258,60 @@ local cameraZoomEnabled = false
 local cameraZoomValue = 20
 
 local autoLoadEnabled = false
+
+-- ============================================================
+-- STATS (NOWE)
+-- ============================================================
+local statsEnabled = false
+local statSaves = 0
+local statTackles = 0
+local statAssists = 0
+local statGoals = 0
+local statPoints = 0
+local statPingMs = 22 -- wartość w ms (wpisujesz 22, ustawia 0.022)
+
+local function getGameGui()
+    local pg = player:FindFirstChild("PlayerGui")
+    if not pg then return nil end
+    return pg:FindFirstChild("GameGui")
+end
+
+local function setStatLabel(name, value)
+    local gg = getGameGui()
+    if not gg then return end
+    local label = gg:FindFirstChild(name, true)
+    if label and label:IsA("TextLabel") then
+        label.Text = tostring(value)
+    end
+end
+
+local function applyStats()
+    local gg = getGameGui()
+    if not gg then return end
+
+    -- Saves, Tackles, Assists, Goals, Points – szukamy po nazwach etykiet
+    setStatLabel("SavesColumnLabel", statSaves)
+    setStatLabel("TacklesColumnLabel", statTackles)
+    setStatLabel("AssistsColumnLabel", statAssists)
+    setStatLabel("GoalsColumnLabel", statGoals)
+    setStatLabel("PointsColumnLabel", statPoints)
+
+    -- Ping – w grze wartość jest w sekundach (np. 0.022)
+    local pingLabel = gg:FindFirstChild("Ping", true)
+    if not pingLabel then
+        -- alternatywnie szukamy po nazwie zawierającej "Ping"
+        for _, obj in ipairs(gg:GetDescendants()) do
+            if obj:IsA("TextLabel") and obj.Name:lower():find("ping") then
+                pingLabel = obj
+                break
+            end
+        end
+    end
+    if pingLabel and pingLabel:IsA("TextLabel") then
+        local value = statPingMs / 1000
+        pingLabel.Text = string.format("%.3f", value)
+    end
+end
 
 -- ============================================================
 -- FUNKCJE GRY
@@ -999,6 +1044,114 @@ CosmeticsTab:CreateDropdown({
 })
 
 -- ============================================================
+-- STATS TAB (NOWE)
+-- ============================================================
+local StatsTab = Window:CreateTab({ name = "Stats" })
+StatsTab:CreateSection({ name = "Stats Override" })
+
+StatsTab:CreateToggle({
+    name = "Enable Stats Override",
+    value = false,
+    flag = "StatsOverrideToggle",
+    callback = function(value)
+        statsEnabled = value
+        if statsEnabled then
+            applyStats()
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Saves",
+    value = tostring(statSaves),
+    numeric = true,
+    min = 0, max = 1000000,
+    flag = "StatSaves",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statSaves = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Tackles",
+    value = tostring(statTackles),
+    numeric = true,
+    min = 0, max = 1000000,
+    flag = "StatTackles",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statTackles = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Assists",
+    value = tostring(statAssists),
+    numeric = true,
+    min = 0, max = 1000000,
+    flag = "StatAssists",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statAssists = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Goals",
+    value = tostring(statGoals),
+    numeric = true,
+    min = 0, max = 1000000,
+    flag = "StatGoals",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statGoals = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Points",
+    value = tostring(statPoints),
+    numeric = true,
+    min = 0, max = 1000000,
+    flag = "StatPoints",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statPoints = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+StatsTab:CreateInput({
+    name = "Ping (ms)",
+    value = tostring(statPingMs),
+    numeric = true,
+    min = 0, max = 100000,
+    flag = "StatPingMs",
+    callback = function(value)
+        local v = tonumber(value)
+        if v then
+            statPingMs = math.floor(v)
+            if statsEnabled then applyStats() end
+        end
+    end,
+})
+
+-- ============================================================
 -- SETTINGS TAB
 -- ============================================================
 local SettingsTab = Window:CreateTab({ name = "Settings" })
@@ -1180,6 +1333,13 @@ ConfigTab:CreateButton({
             Window:Set("DisableAllNotifications", false)
             Window:Set("ThemeDropdown", "Default")
             Window:Set("AccentColor", Color3.fromRGB(120, 122, 135))
+            Window:Set("StatsOverrideToggle", false)
+            Window:Set("StatSaves", "0")
+            Window:Set("StatTackles", "0")
+            Window:Set("StatAssists", "0")
+            Window:Set("StatGoals", "0")
+            Window:Set("StatPoints", "0")
+            Window:Set("StatPingMs", "22")
         end)
         print("[KSG HUB] Reset to defaults")
     end,
@@ -1235,11 +1395,9 @@ local function toggleMainWindow()
     if not mainFrame then return end
     mainFrame.Visible = not mainFrame.Visible
     if mainFrame.Visible then
-        -- przy pokazaniu upewnij się, że kulka jest ukryta
         task.wait()
         hideCollapsedPill()
     else
-        -- przy ukryciu od razu ukryj kulkę
         task.wait()
         hideCollapsedPill()
     end
@@ -1260,6 +1418,10 @@ RunService.Heartbeat:Connect(function()
     updateTackleHitbox()
     updateHomeGoalHitbox()
     updateAwayGoalHitbox()
+
+    if statsEnabled then
+        applyStats()
+    end
 
     if ballTrajectoryEnabled then
         if not trajectoryBall or not trajectoryBall.Parent then
