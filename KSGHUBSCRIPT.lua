@@ -45,7 +45,6 @@ local player = Players.LocalPlayer
 local notificationsDisabled = false
 local originalRayfieldNotify = Rayfield.Notify
 
--- Hook: jeśli wyłączone, blokujemy Rayfield:Notify
 Rayfield.Notify = function(self, ...)
     if notificationsDisabled then
         return
@@ -53,12 +52,7 @@ Rayfield.Notify = function(self, ...)
     return originalRayfieldNotify(self, ...)
 end
 
--- Blokuje również ewentualne powiadomienia "Interface Hidden"
--- (Rayfield pokazuje je przez własny system toastów;
---  najpewniejsza metoda to ukrycie kontenera toastów, jeśli istnieje,
---  oraz blokada Notify powyżej).
 local function applyNotificationBlock()
-    -- 1) Spróbuj znaleźć kontener powiadomień Rayfielda w CoreGui / PlayerGui
     local containers = {
         game:GetService("CoreGui"),
         player:WaitForChild("PlayerGui")
@@ -71,7 +65,6 @@ local function applyNotificationBlock()
                 obj.Name:lower():find("toast") or
                 obj.Name:lower():find("notification")
             ) then
-                -- Nie ukrywamy głównego okna, tylko ewentualne toasty
                 if obj.Name:lower():find("toast") or obj.Name:lower():find("notification") then
                     obj.Enabled = not notificationsDisabled
                 end
@@ -81,7 +74,44 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- CONFIG SYSTEM (własny, trwały, 3 sloty)
+-- THEME / COLOR SYSTEM
+-- ============================================================
+local currentThemeName = "Amethyst"
+local currentCustomColor = ""
+
+local function applyTheme(themeName, customHex)
+    if customHex and customHex ~= "" then
+        local ok, color = pcall(function()
+            return Color3.fromHex(customHex)
+        end)
+        if ok and color then
+            pcall(function()
+                Rayfield:SetTheme({
+                    Accent = color,
+                    AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
+                    AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
+                    Background = Color3.fromRGB(20, 20, 28),
+                    BackgroundSecondary = Color3.fromRGB(28, 28, 40),
+                    Text = Color3.fromRGB(240, 240, 245),
+                    Placeholder = Color3.fromRGB(150, 150, 165),
+                })
+            end)
+            return
+        end
+    end
+
+    local ok = pcall(function()
+        Rayfield:SetTheme(themeName)
+    end)
+    if not ok then
+        pcall(function()
+            Rayfield:SetTheme("Amethyst")
+        end)
+    end
+end
+
+-- ============================================================
+-- CONFIG SYSTEM (persistent, 3 slots)
 -- ============================================================
 local CONFIG_FOLDER = "KSG_HUB"
 local CONFIG_SLOTS = 3
@@ -134,6 +164,8 @@ local function collectConfig()
         ballThemeEnabled = ballThemeEnabled,
         selectedBallTheme = selectedBallTheme,
         notificationsDisabled = notificationsDisabled,
+        currentThemeName = currentThemeName,
+        currentCustomColor = currentCustomColor,
     }
 end
 
@@ -209,6 +241,14 @@ local function applyConfig(cfg)
         notificationsDisabled = cfg.notificationsDisabled
         applyNotificationBlock()
     end
+
+    if cfg.currentThemeName ~= nil then
+        currentThemeName = cfg.currentThemeName
+    end
+    if cfg.currentCustomColor ~= nil then
+        currentCustomColor = cfg.currentCustomColor
+    end
+    applyTheme(currentThemeName, currentCustomColor)
 end
 
 local function saveConfigSlot(slot, name)
@@ -221,41 +261,41 @@ local function saveConfigSlot(slot, name)
     local ok, encoded = pcall(function()
         return game:GetService("HttpService"):JSONEncode(data)
     end)
-    if not ok then return false, "Błąd kodowania JSON" end
+    if not ok then return false, "JSON encoding failed" end
     local writeOk, writeErr = pcall(function()
         writefile(getConfigPath(slot), encoded)
     end)
-    if not writeOk then return false, "Błąd zapisu pliku: " .. tostring(writeErr) end
-    return true, "Zapisano: " .. data.name
+    if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
+    return true, "Saved: " .. data.name
 end
 
 local function loadConfigSlot(slot)
     ensureFolder()
     local path = getConfigPath(slot)
     if not isfile or not isfile(path) then
-        return false, "Brak zapisanej konfiguracji w slocie " .. tostring(slot)
+        return false, "No saved config in slot " .. tostring(slot)
     end
     local ok, content = pcall(function() return readfile(path) end)
-    if not ok then return false, "Błąd odczytu pliku" end
+    if not ok then return false, "File read failed" end
     local decodeOk, data = pcall(function()
         return game:GetService("HttpService"):JSONDecode(content)
     end)
     if not decodeOk or type(data) ~= "table" then
-        return false, "Uszkodzony plik konfiguracji"
+        return false, "Corrupted config file"
     end
     applyConfig(data.settings or data)
-    return true, "Wczytano: " .. tostring(data.name or ("Slot " .. slot))
+    return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
 end
 
 local function deleteConfigSlot(slot)
     ensureFolder()
     local path = getConfigPath(slot)
     if not isfile or not isfile(path) then
-        return false, "Slot jest pusty"
+        return false, "Slot is empty"
     end
     local ok, err = pcall(function() delfile(path) end)
-    if not ok then return false, "Błąd usuwania: " .. tostring(err) end
-    return true, "Usunięto slot " .. tostring(slot)
+    if not ok then return false, "Delete failed: " .. tostring(err) end
+    return true, "Deleted slot " .. tostring(slot)
 end
 
 local function getConfigSlotInfo(slot)
@@ -272,22 +312,18 @@ local function getConfigSlotInfo(slot)
 end
 
 -- ============================================================
--- RESZTA SKRYPTU (bez zmian, z rekurencyjnym getFootball)
+-- SETTINGS VARIABLES
 -- ============================================================
-
--- Walkspeed Settings
 local walkSpeedEnabled = false
 local walkSpeedValue = 16
 local originalWalkSpeed = nil
 local speedConnection
 
--- JumpPower Settings
 local jumpPowerEnabled = false
 local jumpPowerValue = 50
 local originalJumpPower = nil
 local jumpConnection
 
--- Hitbox Settings
 local hitboxEnabled = false
 local hitboxX = 4.521
 local hitboxY = 5.73
@@ -300,7 +336,6 @@ local tackleHitboxY = 5.73
 local tackleHitboxZ = 2.064
 local tackleHitboxTransparency = 1
 
--- Goal Hitbox Settings
 local homeGoalHitboxEnabled = false
 local awayGoalHitboxEnabled = false
 
@@ -321,7 +356,6 @@ local awayGoalTransparency = 1
 local originalHomeGoalTransparency = nil
 local originalAwayGoalTransparency = nil
 
--- Ball Trajectory Settings
 local ballTrajectoryEnabled = false
 
 local trajectoryBall = nil
@@ -346,8 +380,9 @@ local originalHitboxTransparency = nil
 local originalTackleHitboxSize = nil
 local originalTackleHitboxTransparency = nil
 
+-- ============================================================
 -- BALL TRAJECTORY SYSTEM
-
+-- ============================================================
 local function findTrajectoryFootball()
     local function isFootball(obj)
         return obj:IsA("BasePart") and obj.Name:match("^Football") ~= nil
@@ -430,11 +465,12 @@ local function connectTrajectoryBall(ball)
         end)
 end
 
--- Ball TP Settings
+-- ============================================================
+-- BALL TP / COSMETICS
+-- ============================================================
 local ballTPEnabled = false
 local ballTPKeybind = Enum.KeyCode.LeftControl
 
--- Cosmetics Settings
 local selectedDribble = "Float"
 local dribbleEnabled = false
 
@@ -442,6 +478,9 @@ local function updateDribble()
     if dribbleEnabled then
         player:SetAttribute("EquippedDribble", selectedDribble)
         print("Equipped Dribble:", selectedDribble)
+    else
+        player:SetAttribute("EquippedDribble", "None")
+        print("Dribble reset")
     end
 end
 
@@ -452,6 +491,9 @@ local function updateSideDribble()
     if sideDribbleEnabled then
         player:SetAttribute("EquippedSideDribble", selectedSideDribble)
         print("Equipped Side Dribble:", selectedSideDribble)
+    else
+        player:SetAttribute("EquippedSideDribble", "None")
+        print("Side Dribble reset")
     end
 end
 
@@ -462,9 +504,15 @@ local function updateBallTheme()
     if ballThemeEnabled then
         player:SetAttribute("EquippedBallTheme", selectedBallTheme)
         print("Equipped Ball Theme:", selectedBallTheme)
+    else
+        player:SetAttribute("EquippedBallTheme", "None")
+        print("Ball Theme reset")
     end
 end
 
+-- ============================================================
+-- UPDATE FUNCTIONS (with full reset on disable)
+-- ============================================================
 local function updateHitbox()
     local character = player.Character
     if not character then return end
@@ -648,6 +696,9 @@ local function updateCameraMaxZoomDistance()
     end
 end
 
+-- ============================================================
+-- RESPAWN SUPPORT
+-- ============================================================
 player.CharacterAdded:Connect(function(character)
     originalHitboxSize = nil
     originalTackleHitboxSize = nil
@@ -664,9 +715,13 @@ player.CharacterAdded:Connect(function(character)
     updateAwayGoalHitbox()
 end)
 
+-- ============================================================
+-- UI
+-- ============================================================
+
 -- Misc Tab
 local MiscTab = Window:CreateTab("Misc", "list")
-local Section = MiscTab:CreateSection("BallTP")
+local Section = MiscTab:CreateSection("Ball TP")
 
 MiscTab:CreateToggle({
     Name = "Ball TP",
@@ -1131,7 +1186,7 @@ CosmeticsTab:CreateDropdown({
 })
 
 -- ============================================================
--- SETTINGS TAB + NOWA SEKCJA NOTIFICATIONS
+-- SETTINGS TAB (Notifications + Color)
 -- ============================================================
 local SettingsTab = Window:CreateTab("Settings", "settings")
 
@@ -1147,16 +1202,51 @@ SettingsTab:CreateToggle({
     end,
 })
 
+local AppearanceSection = SettingsTab:CreateSection("Appearance")
+
+SettingsTab:CreateDropdown({
+    Name = "UI Color Theme",
+    Options = {
+        "Amethyst", "Ocean", "Emerald", "Crimson", "Sunset",
+        "Rose", "Midnight", "Forest", "Gold", "Ice",
+        "Monochrome", "Lavender", "Neon", "Dark"
+    },
+    CurrentOption = {"Amethyst"},
+    MultipleOptions = false,
+    Flag = "ThemeDropdown",
+    Callback = function(Options)
+        currentThemeName = Options[1]
+        currentCustomColor = ""
+        applyTheme(currentThemeName, "")
+    end,
+})
+
+SettingsTab:CreateInput({
+    Name = "Custom Color (HEX)",
+    CurrentValue = "",
+    PlaceholderText = "#8A2BE2",
+    RemoveTextAfterFocusLost = false,
+    Flag = "CustomColorHex",
+    Callback = function(Text)
+        if Text and Text ~= "" then
+            currentCustomColor = Text
+            applyTheme(currentThemeName, Text)
+        end
+    end,
+})
+
 local Section = SettingsTab:CreateSection("Settings")
 
--- Config Tab (3 sloty)
+-- ============================================================
+-- CONFIG TAB (3 slots)
+-- ============================================================
 local ConfigTab = Window:CreateTab("Config", "save")
-local ConfigSection = ConfigTab:CreateSection("Zapis konfiguracji")
+local ConfigSection = ConfigTab:CreateSection("Configuration Saving")
 
 local selectedSlot = 1
 
 ConfigTab:CreateDropdown({
-    Name = "Slot konfiguracji",
+    Name = "Config Slot",
     Options = {"1", "2", "3"},
     CurrentOption = {"1"},
     MultipleOptions = false,
@@ -1166,12 +1256,12 @@ ConfigTab:CreateDropdown({
     end,
 })
 
-local configName = "Moja konfiguracja"
+local configName = "My Config"
 
 ConfigTab:CreateInput({
-    Name = "Nazwa konfiguracji",
+    Name = "Config Name",
     CurrentValue = configName,
-    PlaceholderText = "Moja konfiguracja",
+    PlaceholderText = "My Config",
     RemoveTextAfterFocusLost = false,
     Flag = "ConfigNameInput",
     Callback = function(Text)
@@ -1180,7 +1270,7 @@ ConfigTab:CreateInput({
 })
 
 ConfigTab:CreateButton({
-    Name = "Zapisz konfigurację do slota",
+    Name = "Save Config to Slot",
     Callback = function()
         local ok, msg = saveConfigSlot(selectedSlot, configName)
         if not notificationsDisabled then
@@ -1191,7 +1281,7 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    Name = "Wczytaj konfigurację ze slota",
+    Name = "Load Config from Slot",
     Callback = function()
         local ok, msg = loadConfigSlot(selectedSlot)
         if not notificationsDisabled then
@@ -1202,7 +1292,7 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    Name = "Usuń konfigurację ze slota",
+    Name = "Delete Config from Slot",
     Callback = function()
         local ok, msg = deleteConfigSlot(selectedSlot)
         if not notificationsDisabled then
@@ -1213,15 +1303,15 @@ ConfigTab:CreateButton({
 })
 
 ConfigTab:CreateButton({
-    Name = "Info o slocie",
+    Name = "Slot Info",
     Callback = function()
         local info = getConfigSlotInfo(selectedSlot)
         local msg
         if info then
             msg = "Slot " .. selectedSlot .. ": " .. tostring(info.name)
-                .. " | zapisano: " .. tostring(info.savedAt)
+                .. " | saved: " .. tostring(info.savedAt)
         else
-            msg = "Slot " .. selectedSlot .. " jest pusty"
+            msg = "Slot " .. selectedSlot .. " is empty"
         end
         if not notificationsDisabled then
             Rayfield:Notify({Title = "KSG HUB - Info", Content = msg, Duration = 4})
@@ -1239,6 +1329,9 @@ AboutTab:CreateParagraph({
     Content = "Developed by LazixRobloxx & Ksg.\n\nBuilt for Roblox sports games.\nRefined through experience.\nMade to stand above the rest.\n\nKSG HUB #1."
 })
 
+-- ============================================================
+-- HEARTBEAT
+-- ============================================================
 RunService.Heartbeat:Connect(function()
     updateHitbox()
     updateTackleHitbox()
