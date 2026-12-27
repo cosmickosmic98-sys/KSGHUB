@@ -62,7 +62,7 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (bezpośrednie przemalowanie Rayfield UI)
+-- THEME / COLOR SYSTEM (ModifyTheme – hover też działa)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
@@ -96,125 +96,43 @@ local function getPalette(themeName, customHex)
     return t
 end
 
--- Znajdź główny ScreenGui Rayfielda
-local rayfieldGui = nil
-local function findRayfieldGui()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetChildren()) do
-            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
-                return obj
-            end
-        end
-    end
-    return nil
-end
-
--- Przemalowanie pojedynczego obiektu
-local function paintObject(obj, p)
-    if obj:IsA("Frame") then
-        local n = obj.Name:lower()
-        if n:find("main") or n:find("root") or n:find("background") then
-            pcall(function() obj.BackgroundColor3 = p.bg end)
-        elseif n:find("button") or n:find("btn") or n:find("toggle") then
-            pcall(function() obj.BackgroundColor3 = p.button end)
-        else
-            pcall(function() obj.BackgroundColor3 = p.panel end)
-        end
-    elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
-        if obj.BackgroundTransparency < 1 then
-            pcall(function() obj.BackgroundColor3 = p.button end)
-        end
-        pcall(function() obj.TextColor3 = p.text end)
-    elseif obj:IsA("TextLabel") then
-        pcall(function() obj.TextColor3 = p.text end)
-    elseif obj:IsA("TextBox") then
+local function modifyTheme(p)
+    local accent = p.accent
+    local accentDark = accent:Lerp(Color3.new(0,0,0), 0.35)
+    local accentLight = accent:Lerp(Color3.new(1,1,1), 0.35)
+    local pairsList = {
+        {"Background", p.bg},
+        {"SecondaryBackground", p.panel},
+        {"Button", p.button},
+        {"ButtonHover", p.accent},
+        {"Tab", p.panel},
+        {"TabActive", p.accent},
+        {"Text", p.text},
+        {"Placeholder", p.text},
+        {"Accent", accent},
+        {"AccentDark", accentDark},
+        {"AccentLight", accentLight},
+        {"Toggle", accent},
+        {"Slider", accent},
+        {"Dropdown", p.button},
+        {"Input", p.panel},
+        {"Notification", p.panel},
+        {"Tooltip", p.panel},
+        {"Border", p.panel},
+        {"ScrollBar", p.accent},
+        {"SecondaryText", p.text},
+    }
+    for _, pair in ipairs(pairsList) do
         pcall(function()
-            obj.BackgroundColor3 = p.panel
-            obj.TextColor3 = p.text
-            obj.PlaceholderColor3 = p.text
+            Rayfield:ModifyTheme({ { pair[1], pair[2] } })
         end)
-    elseif obj:IsA("ScrollingFrame") then
-        pcall(function() obj.BackgroundColor3 = p.bg end)
-        pcall(function() obj.ScrollBarImageColor3 = p.accent end)
     end
 end
-
--- Aktywna zakładka
-local activeTabButton = nil
-local function setActiveTab(button)
-    if activeTabButton and activeTabButton ~= button then
-        local p = getPalette(currentThemeName, currentCustomColor)
-        pcall(function() activeTabButton.BackgroundColor3 = p.panel end)
-    end
-    activeTabButton = button
-    if activeTabButton then
-        local p = getPalette(currentThemeName, currentCustomColor)
-        pcall(function() activeTabButton.BackgroundColor3 = p.accent end)
-    end
-end
-
-local function paintRayfieldUI(p)
-    rayfieldGui = rayfieldGui or findRayfieldGui()
-    if not rayfieldGui then return end
-
-    -- Przemaluj wszystko
-    for _, obj in ipairs(rayfieldGui:GetDescendants()) do
-        paintObject(obj, p)
-    end
-
-    -- Znajdź przyciski zakładek (TextButton z dzieckiem TextLabel, w kontenerze z wieloma takimi)
-    local tabButtons = {}
-    local tabBar = nil
-    for _, obj in ipairs(rayfieldGui:GetDescendants()) do
-        if obj:IsA("Frame") then
-            local btns = {}
-            for _, child in ipairs(obj:GetChildren()) do
-                if child:IsA("TextButton") and child:FindFirstChildWhichIsA("TextLabel") then
-                    table.insert(btns, child)
-                end
-            end
-            if #btns >= 2 then
-                tabBar = obj
-                tabButtons = btns
-                break
-            end
-        end
-    end
-
-    if tabBar then
-        for _, btn in ipairs(tabButtons) do
-            -- podepnij kliknięcie, żeby ustawić aktywny kolor
-            if not btn:GetAttribute("KSG_TabHooked") then
-                btn:SetAttribute("KSG_TabHooked", true)
-                btn.MouseButton1Click:Connect(function()
-                    task.defer(function()
-                        setActiveTab(btn)
-                    end)
-                end)
-            end
-        end
-        -- ustaw aktywną zakładkę (pierwszą lub tę, która już była)
-        if activeTabButton and table.find(tabButtons, activeTabButton) then
-            setActiveTab(activeTabButton)
-        else
-            setActiveTab(tabButtons[1])
-        end
-    end
-end
-
-local RAYFIELD_THEME_MAP = {
-    Gray = "Dark", Amethyst = "Amethyst", Ocean = "Ocean", Emerald = "Green",
-    Crimson = "Crimson", Sunset = "Orange", Rose = "Pink", Midnight = "Midnight",
-    Forest = "Green", Gold = "Yellow", Ice = "Cyan", Monochrome = "Monochrome",
-    Lavender = "Violet", Neon = "Cyan", Dark = "Dark",
-}
 
 local function applyTheme(themeName, customHex)
     local p = getPalette(themeName, customHex)
-    local rfTheme = RAYFIELD_THEME_MAP[themeName] or "Dark"
-    pcall(function() Rayfield:SetTheme(rfTheme) end)
-    paintRayfieldUI(p)
+    pcall(function() Rayfield:SetTheme("Dark") end)
+    modifyTheme(p)
 end
 
 -- ============================================================
@@ -226,6 +144,19 @@ local currentW, currentH = 600, 420
 
 local function clampWindowSize(w, h)
     return math.clamp(w, MIN_W, MAX_W), math.clamp(h, MIN_H, MAX_H)
+end
+
+local rayfieldGui = nil
+local function findRayfieldGui()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetChildren()) do
+            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
+                return obj
+            end
+        end
+    end
+    return nil
 end
 
 local function findMainFrame()
@@ -338,42 +269,29 @@ local function storeElement(flag, element)
     UI_ELEMENTS[flag] = element
 end
 
-local function setElementValue(flag, value)
-    local el = UI_ELEMENTS[flag]
-    if not el then return end
-    -- spróbuj metod Rayfielda
-    pcall(function() el:Set(value) end)
-    pcall(function() el:SetValue(value) end)
-    -- fallback: znajdź TextLabel/TextBox i ustaw tekst
-    local label = el
-    if el and typeof(el) == "Instance" then
-        label = el
-    end
-    if label then
-        pcall(function()
-            if label.Text ~= nil then
-                if type(value) == "boolean" then
-                    label.Text = value and "On" or "Off"
-                else
-                    label.Text = tostring(value)
-                end
-            end
-        end)
-        for _, child in ipairs(label:GetDescendants()) do
-            if child:IsA("TextLabel") or child:IsA("TextBox") then
-                pcall(function()
-                    if child.Text ~= nil then
-                        if type(value) == "boolean" then
-                            child.Text = value and "On" or "Off"
-                        else
-                            child.Text = tostring(value)
-                        end
-                    end
-                end)
-                break
+local function findTextBox(obj)
+    if typeof(obj) == "Instance" then
+        if obj:IsA("TextBox") then return obj end
+        return obj:FindFirstChildWhichIsA("TextBox", true)
+    elseif type(obj) == "table" then
+        for _, v in pairs(obj) do
+            if typeof(v) == "Instance" then
+                local tb = findTextBox(v)
+                if tb then return tb end
             end
         end
     end
+    return nil
+end
+
+local function setElementValue(flag, value)
+    local el = UI_ELEMENTS[flag]
+    if not el then return end
+    local str = tostring(value)
+    pcall(function() el:Set(str) end)
+    pcall(function() el:SetValue(str) end)
+    local tb = findTextBox(el)
+    if tb then tb.Text = str end
 end
 
 local function ensureFolder()
@@ -391,29 +309,272 @@ local function getConfigPath(slot)
     end
 end
 
+-- ==== ZMIENNE STANU ====
+local walkSpeedEnabled = false
+local walkSpeedValue = 16
+local originalWalkSpeed = nil
+local speedConnection
+
+local jumpPowerEnabled = false
+local jumpPowerValue = 50
+local originalJumpPower = nil
+local jumpConnection
+
+local hitboxEnabled = false
+local hitboxX = 4.521
+local hitboxY = 5.73
+local hitboxZ = 2.398
+local hitboxTransparency = 1
+
+local tackleHitboxEnabled = false
+local tackleHitboxX = 2.57
+local tackleHitboxY = 5.73
+local tackleHitboxZ = 2.064
+local tackleHitboxTransparency = 1
+
+local homeGoalHitboxEnabled = false
+local awayGoalHitboxEnabled = false
+local homeGoalHitboxX = 31.327
+local homeGoalHitboxY = 11.278
+local homeGoalHitboxZ = 8.289
+local awayGoalHitboxX = 31.327
+local awayGoalHitboxY = 11.278
+local awayGoalHitboxZ = 8.289
+local originalHomeGoalHitboxSize = nil
+local originalAwayGoalHitboxSize = nil
+local homeGoalTransparency = 1
+local awayGoalTransparency = 1
+local originalHomeGoalTransparency = nil
+local originalAwayGoalTransparency = nil
+
+local ballTrajectoryEnabled = false
+local trajectoryBall = nil
+local trajectoryStateConnection = nil
+local lastVelocity = Vector3.zero
+local predicting = false
+local trajectoryFolder = Instance.new("Folder")
+trajectoryFolder.Name = "TrajectoryLine"
+trajectoryFolder.Parent = workspace
+
+local KICK_THRESHOLD = 8
+local SAMPLE_DELAY = 0.05
+local SIM_STEP = 0.05
+local SIM_DURATION = 1
+local LINE_LIFETIME = 2
+local LINE_THICKNESS = 0.15
+
+local originalHitboxSize = nil
+local originalHitboxTransparency = nil
+local originalTackleHitboxSize = nil
+local originalTackleHitboxTransparency = nil
+
+local ballTPEnabled = false
+local ballTPKeybind = Enum.KeyCode.LeftControl
+
+local selectedDribble = "Float"
+local dribbleEnabled = false
+local selectedSideDribble = "Flair Spin"
+local sideDribbleEnabled = false
+local selectedBallTheme = "Snowball"
+local ballThemeEnabled = false
+
+local cameraZoomEnabled = false
+local cameraZoomValue = 20
+
+-- ==== FUNKCJE AKTUALIZUJĄCE ====
+local function clearTrajectoryLine()
+    for _, child in ipairs(trajectoryFolder:GetChildren()) do child:Destroy() end
+end
+
+local function updateDribble()
+    if dribbleEnabled then player:SetAttribute("EquippedDribble", selectedDribble)
+    else player:SetAttribute("EquippedDribble", "None") end
+end
+
+local function updateSideDribble()
+    if sideDribbleEnabled then player:SetAttribute("EquippedSideDribble", selectedSideDribble)
+    else player:SetAttribute("EquippedSideDribble", "None") end
+end
+
+local function updateBallTheme()
+    if ballThemeEnabled then player:SetAttribute("EquippedBallTheme", selectedBallTheme)
+    else player:SetAttribute("EquippedBallTheme", "None") end
+end
+
+local function updateHitbox()
+    local character = player.Character
+    if not character then return end
+    local hitbox = character:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if hitboxEnabled then
+            if not originalHitboxSize then originalHitboxSize = hitbox.Size end
+            if not originalHitboxTransparency then originalHitboxTransparency = hitbox.Transparency end
+            local hx = tonumber(hitboxX) or 4.521
+            local hy = tonumber(hitboxY) or 5.73
+            local hz = tonumber(hitboxZ) or 2.398
+            local ht = tonumber(hitboxTransparency) or 1
+            hitbox.Size = Vector3.new(hx, hy, hz)
+            hitbox.Transparency = math.clamp(ht, 0, 1)
+        else
+            if originalHitboxSize then hitbox.Size = originalHitboxSize end
+            if originalHitboxTransparency then hitbox.Transparency = originalHitboxTransparency end
+        end
+    end
+end
+
+local function updateTackleHitbox()
+    local character = player.Character
+    if not character then return end
+    local tackleHitbox = character:FindFirstChild("TackleHitbox")
+    if tackleHitbox and tackleHitbox:IsA("BasePart") then
+        if tackleHitboxEnabled then
+            if not originalTackleHitboxSize then originalTackleHitboxSize = tackleHitbox.Size end
+            if not originalTackleHitboxTransparency then originalTackleHitboxTransparency = tackleHitbox.Transparency end
+            local tx = tonumber(tackleHitboxX) or 2.57
+            local ty = tonumber(tackleHitboxY) or 5.73
+            local tz = tonumber(tackleHitboxZ) or 2.064
+            local tt = tonumber(tackleHitboxTransparency) or 1
+            tackleHitbox.Size = Vector3.new(tx, ty, tz)
+            tackleHitbox.Transparency = math.clamp(tt, 0, 1)
+        else
+            if originalTackleHitboxSize then tackleHitbox.Size = originalTackleHitboxSize end
+            if originalTackleHitboxTransparency then tackleHitbox.Transparency = originalTackleHitboxTransparency end
+        end
+    end
+end
+
+local function findStadiumRoot()
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj.Name:match("^Stadium") then return obj end
+    end
+    return nil
+end
+
+local function updateHomeGoalHitbox()
+    local root = findStadiumRoot()
+    if not root then return end
+    local teams = root:FindFirstChild("Teams")
+    local home = teams and teams:FindFirstChild("Home")
+    local goal = home and home:FindFirstChild("Goal")
+    local hitbox = goal and goal:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if homeGoalHitboxEnabled then
+            if not originalHomeGoalHitboxSize then originalHomeGoalHitboxSize = hitbox.Size end
+            if not originalHomeGoalTransparency then originalHomeGoalTransparency = hitbox.Transparency end
+            local hx = tonumber(homeGoalHitboxX) or 31.327
+            local hy = tonumber(homeGoalHitboxY) or 11.278
+            local hz = tonumber(homeGoalHitboxZ) or 8.289
+            local ht = tonumber(homeGoalTransparency) or 1
+            hitbox.Size = Vector3.new(hx, hy, hz)
+            hitbox.Transparency = math.clamp(ht, 0, 1)
+        else
+            if originalHomeGoalHitboxSize then hitbox.Size = originalHomeGoalHitboxSize end
+            if originalHomeGoalTransparency then hitbox.Transparency = originalHomeGoalTransparency end
+        end
+    end
+end
+
+local function updateAwayGoalHitbox()
+    local root = findStadiumRoot()
+    if not root then return end
+    local teams = root:FindFirstChild("Teams")
+    local away = teams and teams:FindFirstChild("Away")
+    local goal = away and away:FindFirstChild("Goal")
+    local hitbox = goal and goal:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if awayGoalHitboxEnabled then
+            if not originalAwayGoalHitboxSize then originalAwayGoalHitboxSize = hitbox.Size end
+            if not originalAwayGoalTransparency then originalAwayGoalTransparency = hitbox.Transparency end
+            local hx = tonumber(awayGoalHitboxX) or 31.327
+            local hy = tonumber(awayGoalHitboxY) or 11.278
+            local hz = tonumber(awayGoalHitboxZ) or 8.289
+            local ht = tonumber(awayGoalTransparency) or 1
+            hitbox.Size = Vector3.new(hx, hy, hz)
+            hitbox.Transparency = math.clamp(ht, 0, 1)
+        else
+            if originalAwayGoalHitboxSize then hitbox.Size = originalAwayGoalHitboxSize end
+            if originalAwayGoalTransparency then hitbox.Transparency = originalAwayGoalTransparency end
+        end
+    end
+end
+
+local function updateWalkSpeed()
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
+    if speedConnection then speedConnection:Disconnect(); speedConnection = nil end
+    if walkSpeedEnabled then
+        local ws = tonumber(walkSpeedValue) or 16
+        speedConnection = RunService.RenderStepped:Connect(function()
+            if humanoid.Parent and humanoid.WalkSpeed ~= ws then
+                humanoid.WalkSpeed = ws
+            end
+        end)
+    else
+        humanoid.WalkSpeed = originalWalkSpeed
+    end
+end
+
+local function updateJumpPower()
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
+    if jumpConnection then jumpConnection:Disconnect(); jumpConnection = nil end
+    if jumpPowerEnabled then
+        local jp = tonumber(jumpPowerValue) or 50
+        jumpConnection = RunService.RenderStepped:Connect(function()
+            if humanoid.Parent and humanoid.JumpPower ~= jp then
+                humanoid.JumpPower = jp
+            end
+        end)
+    else
+        humanoid.JumpPower = originalJumpPower
+    end
+end
+
+local function updateCameraMaxZoomDistance()
+    if cameraZoomEnabled then
+        player.CameraMaxZoomDistance = tonumber(cameraZoomValue) or 20
+    else
+        player.CameraMaxZoomDistance = 20
+    end
+end
+
 local function collectConfig()
     return {
         ballTPEnabled = ballTPEnabled,
         ballTPKeybind = ballTPKeybind and ballTPKeybind.Name or "LeftControl",
         ballTrajectoryEnabled = ballTrajectoryEnabled,
         walkSpeedEnabled = walkSpeedEnabled,
-        walkSpeedValue = walkSpeedValue,
+        walkSpeedValue = tonumber(walkSpeedValue) or 16,
         jumpPowerEnabled = jumpPowerEnabled,
-        jumpPowerValue = jumpPowerValue,
+        jumpPowerValue = tonumber(jumpPowerValue) or 50,
         cameraZoomEnabled = cameraZoomEnabled,
-        cameraZoomValue = cameraZoomValue,
+        cameraZoomValue = tonumber(cameraZoomValue) or 20,
         hitboxEnabled = hitboxEnabled,
-        hitboxX = hitboxX, hitboxY = hitboxY, hitboxZ = hitboxZ,
-        hitboxTransparency = hitboxTransparency,
+        hitboxX = tonumber(hitboxX) or 4.521,
+        hitboxY = tonumber(hitboxY) or 5.73,
+        hitboxZ = tonumber(hitboxZ) or 2.398,
+        hitboxTransparency = tonumber(hitboxTransparency) or 1,
         tackleHitboxEnabled = tackleHitboxEnabled,
-        tackleHitboxX = tackleHitboxX, tackleHitboxY = tackleHitboxY, tackleHitboxZ = tackleHitboxZ,
-        tackleHitboxTransparency = tackleHitboxTransparency,
+        tackleHitboxX = tonumber(tackleHitboxX) or 2.57,
+        tackleHitboxY = tonumber(tackleHitboxY) or 5.73,
+        tackleHitboxZ = tonumber(tackleHitboxZ) or 2.064,
+        tackleHitboxTransparency = tonumber(tackleHitboxTransparency) or 1,
         homeGoalHitboxEnabled = homeGoalHitboxEnabled,
-        homeGoalHitboxX = homeGoalHitboxX, homeGoalHitboxY = homeGoalHitboxY, homeGoalHitboxZ = homeGoalHitboxZ,
-        homeGoalTransparency = homeGoalTransparency,
+        homeGoalHitboxX = tonumber(homeGoalHitboxX) or 31.327,
+        homeGoalHitboxY = tonumber(homeGoalHitboxY) or 11.278,
+        homeGoalHitboxZ = tonumber(homeGoalHitboxZ) or 8.289,
+        homeGoalTransparency = tonumber(homeGoalTransparency) or 1,
         awayGoalHitboxEnabled = awayGoalHitboxEnabled,
-        awayGoalHitboxX = awayGoalHitboxX, awayGoalHitboxY = awayGoalHitboxY, awayGoalHitboxZ = awayGoalHitboxZ,
-        awayGoalTransparency = awayGoalTransparency,
+        awayGoalHitboxX = tonumber(awayGoalHitboxX) or 31.327,
+        awayGoalHitboxY = tonumber(awayGoalHitboxY) or 11.278,
+        awayGoalHitboxZ = tonumber(awayGoalHitboxZ) or 8.289,
+        awayGoalTransparency = tonumber(awayGoalTransparency) or 1,
         dribbleEnabled = dribbleEnabled,
         selectedDribble = selectedDribble,
         sideDribbleEnabled = sideDribbleEnabled,
@@ -435,31 +596,31 @@ local function applyConfig(cfg)
     end
     ballTrajectoryEnabled = cfg.ballTrajectoryEnabled == true
     walkSpeedEnabled = cfg.walkSpeedEnabled == true
-    walkSpeedValue = cfg.walkSpeedValue or 16
+    walkSpeedValue = tonumber(cfg.walkSpeedValue) or 16
     jumpPowerEnabled = cfg.jumpPowerEnabled == true
-    jumpPowerValue = cfg.jumpPowerValue or 50
+    jumpPowerValue = tonumber(cfg.jumpPowerValue) or 50
     cameraZoomEnabled = cfg.cameraZoomEnabled == true
-    cameraZoomValue = cfg.cameraZoomValue or 20
+    cameraZoomValue = tonumber(cfg.cameraZoomValue) or 20
     hitboxEnabled = cfg.hitboxEnabled == true
-    hitboxX = cfg.hitboxX or 4.521
-    hitboxY = cfg.hitboxY or 5.73
-    hitboxZ = cfg.hitboxZ or 2.398
-    hitboxTransparency = cfg.hitboxTransparency or 1
+    hitboxX = tonumber(cfg.hitboxX) or 4.521
+    hitboxY = tonumber(cfg.hitboxY) or 5.73
+    hitboxZ = tonumber(cfg.hitboxZ) or 2.398
+    hitboxTransparency = tonumber(cfg.hitboxTransparency) or 1
     tackleHitboxEnabled = cfg.tackleHitboxEnabled == true
-    tackleHitboxX = cfg.tackleHitboxX or 2.57
-    tackleHitboxY = cfg.tackleHitboxY or 5.73
-    tackleHitboxZ = cfg.tackleHitboxZ or 2.064
-    tackleHitboxTransparency = cfg.tackleHitboxTransparency or 1
+    tackleHitboxX = tonumber(cfg.tackleHitboxX) or 2.57
+    tackleHitboxY = tonumber(cfg.tackleHitboxY) or 5.73
+    tackleHitboxZ = tonumber(cfg.tackleHitboxZ) or 2.064
+    tackleHitboxTransparency = tonumber(cfg.tackleHitboxTransparency) or 1
     homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled == true
-    homeGoalHitboxX = cfg.homeGoalHitboxX or 31.327
-    homeGoalHitboxY = cfg.homeGoalHitboxY or 11.278
-    homeGoalHitboxZ = cfg.homeGoalHitboxZ or 8.289
-    homeGoalTransparency = cfg.homeGoalTransparency or 1
+    homeGoalHitboxX = tonumber(cfg.homeGoalHitboxX) or 31.327
+    homeGoalHitboxY = tonumber(cfg.homeGoalHitboxY) or 11.278
+    homeGoalHitboxZ = tonumber(cfg.homeGoalHitboxZ) or 8.289
+    homeGoalTransparency = tonumber(cfg.homeGoalTransparency) or 1
     awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled == true
-    awayGoalHitboxX = cfg.awayGoalHitboxX or 31.327
-    awayGoalHitboxY = cfg.awayGoalHitboxY or 11.278
-    awayGoalHitboxZ = cfg.awayGoalHitboxZ or 8.289
-    awayGoalTransparency = cfg.awayGoalTransparency or 1
+    awayGoalHitboxX = tonumber(cfg.awayGoalHitboxX) or 31.327
+    awayGoalHitboxY = tonumber(cfg.awayGoalHitboxY) or 11.278
+    awayGoalHitboxZ = tonumber(cfg.awayGoalHitboxZ) or 8.289
+    awayGoalTransparency = tonumber(cfg.awayGoalTransparency) or 1
     dribbleEnabled = cfg.dribbleEnabled == true
     selectedDribble = cfg.selectedDribble or "Float"
     sideDribbleEnabled = cfg.sideDribbleEnabled == true
@@ -483,7 +644,7 @@ local function applyConfig(cfg)
     applyNotificationBlock()
     applyTheme(currentThemeName, currentCustomColor)
 
-    -- Zaktualizuj elementy UI
+    -- Aktualizacja pól UI
     setElementValue("BallTP", ballTPEnabled)
     setElementValue("BallTrajectoryToggle", ballTrajectoryEnabled)
     setElementValue("WalkspeedToggle", walkSpeedEnabled)
@@ -567,6 +728,16 @@ local function applyConfig(cfg)
     end
 end
 
+local function updateConfigSlotDropdown()
+    if not slotDropdownRef then return end
+    local opts = { slotNames[1], slotNames[2], slotNames[3] }
+    pcall(function() slotDropdownRef.Options = opts end)
+    pcall(function() slotDropdownRef:SetOptions(opts) end)
+    pcall(function() slotDropdownRef:Refresh() end)
+    pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
+    pcall(function() slotDropdownRef:Set(slotNames[selectedSlot]) end)
+end
+
 local function saveConfigSlot(slot, name)
     ensureFolder()
     local data = {
@@ -582,10 +753,7 @@ local function saveConfigSlot(slot, name)
         return false, "File write failed: " .. tostring(writeErr)
     end
     slotNames[slot] = data.name
-    if slotDropdownRef then
-        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
-        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
-    end
+    updateConfigSlotDropdown()
     return true, "Saved: " .. data.name
 end
 
@@ -603,10 +771,7 @@ local function loadConfigSlot(slot)
     end
     applyConfig(data.settings or data)
     if data.name then slotNames[slot] = data.name end
-    if slotDropdownRef then
-        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
-        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
-    end
+    updateConfigSlotDropdown()
     return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
 end
 
@@ -619,10 +784,7 @@ local function deleteConfigSlot(slot)
     local ok, err = pcall(function() delfile(path) end)
     if not ok then return false, "Delete failed: " .. tostring(err) end
     slotNames[slot] = "Slot " .. tostring(slot)
-    if slotDropdownRef then
-        pcall(function() slotDropdownRef:Set(slotNames[slot]) end)
-        pcall(function() slotDropdownRef:SetValue(slotNames[slot]) end)
-    end
+    updateConfigSlotDropdown()
     return true, "Deleted slot " .. tostring(slot)
 end
 
@@ -1193,22 +1355,6 @@ task.defer(function()
     replaceBranding()
     installEdgeResize()
     applyTheme(currentThemeName, currentCustomColor)
-    -- Hook na nowo dodawane elementy Rayfield UI
-    rayfieldGui = rayfieldGui or findRayfieldGui()
-    if rayfieldGui then
-        rayfieldGui.DescendantAdded:Connect(function(obj)
-            task.defer(function()
-                local p = getPalette(currentThemeName, currentCustomColor)
-                paintObject(obj, p)
-                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-                    pcall(function()
-                        if obj.Text == "button" then obj.Text = "" end
-                        if obj.Text:lower():find("rayfield") then obj.Text = "Rafa" end
-                    end)
-                end
-            end)
-        end)
-    end
 end)
 
 -- ============================================================
