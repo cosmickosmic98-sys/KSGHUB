@@ -5,10 +5,14 @@ local Window = Rayfield:CreateWindow({
     name = "KSG HUB",
     subtitle = "by LazixRobloxx",
     sidebarLayout = false,
+    showName = "",
+    showIcon = 0,
+    showIconOnly = true,
     theme = "default",
     configuration = {
         autoSave = false,
         autoLoad = false,
+        fileName = "KSG_HUB",
     },
 })
 
@@ -42,41 +46,30 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME SYSTEM
+-- THEME SYSTEM (AccentColor + gotowe motywy)
 -- ============================================================
-local currentThemeName = "Default"
-local currentCustomColor = nil
+local currentTheme = "default"
+local currentAccent = nil
 
-local THEME_MAP = {
-    Default   = "default",
-    Cobalt    = "cobalt",
-    Ember     = "ember",
-    Amethyst  = "amethyst",
-    Frost     = "frost",
-    Rose      = "rose",
-}
-
-local function applyTheme()
-    if currentCustomColor then
-        local color = currentCustomColor
-        local ok = pcall(function()
+local function applyTheme(themeName, accentColor)
+    if accentColor then
+        currentAccent = accentColor
+        pcall(function()
             Window:ChangeTheme({
-                Accent = color,
-                AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
-                AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
+                AccentColor = accentColor,
+                AccentStroke = accentColor,
             })
         end)
-        if not ok then
-            pcall(function() Window:ChangeTheme("default") end)
-        end
     else
-        local mapped = THEME_MAP[currentThemeName] or "default"
-        pcall(function() Window:ChangeTheme(mapped) end)
+        currentAccent = nil
+        pcall(function()
+            Window:ChangeTheme(themeName or "default")
+        end)
     end
 end
 
 -- ============================================================
--- BRANDING (tylko usuwanie "button")
+-- BRANDING
 -- ============================================================
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
@@ -94,7 +87,7 @@ local function replaceBranding()
 end
 
 -- ============================================================
--- RESIZE (opcjonalne – za krawędź)
+-- RESIZE (za krawędź)
 -- ============================================================
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
@@ -543,77 +536,7 @@ player.CharacterAdded:Connect(function(character)
 end)
 
 -- ============================================================
--- CONFIG SYSTEM (Gen2 named configs + slot names file)
--- ============================================================
-local SLOT_FILE = "KSG_HUB_slots.json"
-local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
-local selectedSlot = 1
-
-local function saveSlotNames()
-    local ok, encoded = pcall(function()
-        return HttpService:JSONEncode(slotNames)
-    end)
-    if ok then
-        pcall(function() writefile(SLOT_FILE, encoded) end)
-    end
-end
-
-local function loadSlotNames()
-    local exists = false
-    pcall(function() exists = isfile(SLOT_FILE) end)
-    if not exists then return end
-    local ok, content = pcall(function() return readfile(SLOT_FILE) end)
-    if not ok then return end
-    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if decodeOk and type(data) == "table" then
-        for i = 1, 3 do
-            if data[i] then slotNames[i] = data[i] end
-        end
-    end
-end
-
-local function updateSlotDropdown()
-    if slotDropdown then
-        local opts = { slotNames[1], slotNames[2], slotNames[3] }
-        pcall(function() slotDropdown:SetOptions(opts) end)
-    end
-end
-
-local function saveCurrentConfig()
-    local name = slotNames[selectedSlot]
-    local ok, err = pcall(function() Window:Save(name) end)
-    if ok then
-        print("[KSG HUB] Saved config: " .. name)
-    else
-        warn("[KSG HUB] Save failed: " .. tostring(err))
-    end
-end
-
-local function loadCurrentConfig()
-    local name = slotNames[selectedSlot]
-    local ok, err = pcall(function() Window:Load(name) end)
-    if ok then
-        print("[KSG HUB] Loaded config: " .. name)
-    else
-        warn("[KSG HUB] Load failed: " .. tostring(err))
-    end
-end
-
-local function deleteCurrentConfig()
-    local name = slotNames[selectedSlot]
-    local ok, err = pcall(function() Window:DeleteConfig(name) end)
-    if ok then
-        slotNames[selectedSlot] = "Slot " .. tostring(selectedSlot)
-        saveSlotNames()
-        updateSlotDropdown()
-        print("[KSG HUB] Deleted config: " .. name)
-    else
-        warn("[KSG HUB] Delete failed: " .. tostring(err))
-    end
-end
-
--- ============================================================
--- UI (Rayfield Gen2)
+-- UI
 -- ============================================================
 local MiscTab = Window:CreateTab({ name = "Misc" })
 MiscTab:CreateSection({ name = "Ball TP" })
@@ -1041,6 +964,9 @@ CosmeticsTab:CreateDropdown({
     end,
 })
 
+-- ============================================================
+-- SETTINGS TAB
+-- ============================================================
 local SettingsTab = Window:CreateTab({ name = "Settings" })
 SettingsTab:CreateSection({ name = "Notifications" })
 
@@ -1062,9 +988,8 @@ SettingsTab:CreateDropdown({
     value = "Default",
     flag = "ThemeDropdown",
     callback = function(selected)
-        currentThemeName = selected
-        currentCustomColor = nil
-        applyTheme()
+        currentTheme = string.lower(selected)
+        applyTheme(currentTheme, nil)
     end,
 })
 
@@ -1073,74 +998,99 @@ SettingsTab:CreateColorPicker({
     color = Color3.fromRGB(120, 122, 135),
     flag = "AccentColor",
     callback = function(color, alpha)
-        currentCustomColor = color
-        applyTheme()
+        applyTheme(currentTheme, color)
     end,
 })
 
+-- ============================================================
+-- CONFIG TAB (natywny system Gen2)
+-- ============================================================
 local ConfigTab = Window:CreateTab({ name = "Config" })
 ConfigTab:CreateSection({ name = "Configuration Saving" })
 
-loadSlotNames()
+local defaultSlots = { "Slot 1", "Slot 2", "Slot 3" }
+local selectedSlotName = defaultSlots[1]
+local configDropdown = nil
 
-slotDropdown = ConfigTab:CreateDropdown({
+local function getConfigList()
+    local list = {}
+    local ok, result = pcall(function() return Window:ListConfigs() end)
+    if ok and type(result) == "table" then
+        for _, name in ipairs(result) do
+            table.insert(list, name)
+        end
+    end
+    if #list == 0 then
+        for _, name in ipairs(defaultSlots) do
+            table.insert(list, name)
+        end
+    end
+    return list
+end
+
+local function refreshConfigDropdown()
+    if not configDropdown then return end
+    local list = getConfigList()
+    pcall(function() configDropdown:SetOptions(list) end)
+end
+
+configDropdown = ConfigTab:CreateDropdown({
     name = "Config Slot",
-    options = { slotNames[1], slotNames[2], slotNames[3] },
-    value = slotNames[selectedSlot],
+    options = getConfigList(),
+    value = selectedSlotName,
     flag = "ConfigSlotDropdown",
     callback = function(selected)
-        for i, n in ipairs(slotNames) do
-            if n == selected then selectedSlot = i; break end
-        end
-    end,
-})
-
-ConfigTab:CreateInput({
-    name = "Config Name",
-    value = "My Config",
-    flag = "ConfigNameInput",
-    callback = function(text)
-        if text and text ~= "" then
-            -- zapamiętaj nazwę do użycia przy zapisie
-        end
+        selectedSlotName = selected
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Save Config to Slot",
     callback = function()
-        saveCurrentConfig()
+        local ok, err = pcall(function() Window:Save(selectedSlotName) end)
+        if ok then
+            print("[KSG HUB] Saved: " .. selectedSlotName)
+            refreshConfigDropdown()
+        else
+            warn("[KSG HUB] Save failed: " .. tostring(err))
+        end
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Load Config from Slot",
     callback = function()
-        loadCurrentConfig()
+        local ok, err = pcall(function() Window:Load(selectedSlotName) end)
+        if ok then
+            print("[KSG HUB] Loaded: " .. selectedSlotName)
+        else
+            warn("[KSG HUB] Load failed: " .. tostring(err))
+        end
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Delete Config from Slot",
     callback = function()
-        deleteCurrentConfig()
+        local ok, err = pcall(function() Window:DeleteConfig(selectedSlotName) end)
+        if ok then
+            print("[KSG HUB] Deleted: " .. selectedSlotName)
+            refreshConfigDropdown()
+        else
+            warn("[KSG HUB] Delete failed: " .. tostring(err))
+        end
     end,
 })
 
-ConfigTab:CreateButton({
-    name = "Slot Info",
-    callback = function()
-        local name = slotNames[selectedSlot]
-        print("[KSG HUB] Slot " .. selectedSlot .. ": " .. name)
-    end,
-})
-
+-- ============================================================
+-- ABOUT TAB (poprawny CreateText: name + text)
+-- ============================================================
 local AboutTab = Window:CreateTab({ name = "About" })
 AboutTab:CreateSection({ name = "About" })
 
 AboutTab:CreateText({
-    title = "About",
-    content = "Developed by LazixRobloxx & Ksg.\n\nBuilt for Roblox sports games.\nRefined through experience.\nMade to stand above the rest.\n\nKSG HUB #1."
+    name = "About",
+    text = "Developed by LazixRobloxx & Ksg.\n\nBuilt for Roblox sports games.\nRefined through experience.\nMade to stand above the rest.\n\nKSG HUB #1."
 })
 
 -- ============================================================
@@ -1150,7 +1100,38 @@ task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
-    applyTheme()
+    applyTheme(currentTheme, nil)
+end)
+
+-- ============================================================
+-- KURSOR: blokuj po ukryciu okna
+-- ============================================================
+local function isWindowVisible()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
+                for _, child in ipairs(obj:GetDescendants()) do
+                    if child:IsA("Frame") and (child.Name:lower():find("main") or child.Name:lower():find("window")) then
+                        return child.Visible
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.K then
+        task.defer(function()
+            task.wait(0.1)
+            if not isWindowVisible() then
+                UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+            end
+        end)
+    end
 end)
 
 -- ============================================================
