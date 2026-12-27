@@ -1,9 +1,15 @@
+-- KSG HUB – Rayfield Gen2 (pełny skrypt)
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 
 local Window = Rayfield:CreateWindow({
     name = "KSG HUB",
     subtitle = "by LazixRobloxx",
     sidebarLayout = false,
+    theme = "default",
+    configuration = {
+        autoSave = false,
+        autoLoad = false,
+    },
 })
 
 local Players = game:GetService("Players")
@@ -14,12 +20,11 @@ local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 
 -- ============================================================
--- NOTIFICATION CONTROL (best effort)
+-- NOTIFICATION CONTROL
 -- ============================================================
 local notificationsDisabled = false
 
 local function applyNotificationBlock()
-    -- Gen2 może mieć własny system; próbujemy ukryć ewentualne toasty
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
@@ -37,57 +42,41 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME SYSTEM (Gen2 – próby SetTheme/ModifyTheme)
+-- THEME SYSTEM
 -- ============================================================
-local currentThemeName = "Gray"
-local currentCustomColor = ""
+local currentThemeName = "Default"
+local currentCustomColor = nil
 
 local THEME_MAP = {
-    Gray       = "Dark",
-    Amethyst   = "Amethyst",
-    Ocean      = "Ocean",
-    Emerald    = "Green",
-    Crimson    = "Crimson",
-    Sunset     = "Orange",
-    Rose       = "Pink",
-    Midnight   = "Midnight",
-    Forest     = "Green",
-    Gold       = "Yellow",
-    Ice        = "Cyan",
-    Monochrome = "Monochrome",
-    Lavender   = "Violet",
-    Neon       = "Cyan",
-    Dark       = "Dark",
+    Default   = "default",
+    Cobalt    = "cobalt",
+    Ember     = "ember",
+    Amethyst  = "amethyst",
+    Frost     = "frost",
+    Rose      = "rose",
 }
 
-local function applyTheme(themeName, customHex)
-    local mapped = THEME_MAP[themeName] or "Dark"
-    pcall(function() Rayfield:SetTheme(mapped) end)
-    pcall(function() Window:SetTheme(mapped) end)
-    if customHex and customHex ~= "" then
-        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
-        if ok and color then
-            pcall(function()
-                if Rayfield.ModifyTheme then
-                    Rayfield:ModifyTheme({
-                        {"Accent", color},
-                        {"AccentDark", color:Lerp(Color3.new(0,0,0), 0.35)},
-                        {"AccentLight", color:Lerp(Color3.new(1,1,1), 0.35)},
-                    })
-                elseif Window.ModifyTheme then
-                    Window:ModifyTheme({
-                        {"Accent", color},
-                        {"AccentDark", color:Lerp(Color3.new(0,0,0), 0.35)},
-                        {"AccentLight", color:Lerp(Color3.new(1,1,1), 0.35)},
-                    })
-                end
-            end)
+local function applyTheme()
+    if currentCustomColor then
+        local color = currentCustomColor
+        local ok = pcall(function()
+            Window:ChangeTheme({
+                Accent = color,
+                AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
+                AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
+            })
+        end)
+        if not ok then
+            pcall(function() Window:ChangeTheme("default") end)
         end
+    else
+        local mapped = THEME_MAP[currentThemeName] or "default"
+        pcall(function() Window:ChangeTheme(mapped) end)
     end
 end
 
 -- ============================================================
--- BRANDING / RESIZE (best effort)
+-- BRANDING (tylko usuwanie "button")
 -- ============================================================
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
@@ -97,8 +86,6 @@ local function replaceBranding()
                 pcall(function()
                     if obj.Text == "button" then
                         obj.Text = ""
-                    elseif obj.Text:lower():find("rayfield") then
-                        obj.Text = "Rafa"
                     end
                 end)
             end
@@ -106,6 +93,9 @@ local function replaceBranding()
     end
 end
 
+-- ============================================================
+-- RESIZE (opcjonalne – za krawędź)
+-- ============================================================
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
 local currentW, currentH = 600, 420
@@ -172,30 +162,8 @@ local function installEdgeResize()
 end
 
 -- ============================================================
--- CONFIG SYSTEM (flagi Gen2 + własne pliki JSON)
+-- STAN
 -- ============================================================
-local CONFIG_FOLDER = "KSG_HUB"
-local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
-local selectedSlot = 1
-local configName = "My Config"
-local slotDropdown = nil
-
-local function ensureFolder()
-    if isfolder and not isfolder(CONFIG_FOLDER) then
-        pcall(function() makefolder(CONFIG_FOLDER) end)
-    end
-end
-
-local function getConfigPath(slot)
-    ensureFolder()
-    if isfolder and isfolder(CONFIG_FOLDER) then
-        return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
-    else
-        return "KSG_HUB_config_" .. tostring(slot) .. ".json"
-    end
-end
-
--- ==== ZMIENNE STANU ====
 local walkSpeedEnabled = false
 local walkSpeedValue = 16
 local originalWalkSpeed = nil
@@ -267,24 +235,29 @@ local ballThemeEnabled = false
 local cameraZoomEnabled = false
 local cameraZoomValue = 20
 
--- ==== FUNKCJE AKTUALIZUJĄCE ====
+-- ============================================================
+-- FUNKCJE GRY
+-- ============================================================
 local function clearTrajectoryLine()
     for _, child in ipairs(trajectoryFolder:GetChildren()) do child:Destroy() end
 end
 
 local function updateDribble()
-    if dribbleEnabled then player:SetAttribute("EquippedDribble", selectedDribble)
-    else player:SetAttribute("EquippedDribble", "None") end
+    if dribbleEnabled then
+        player:SetAttribute("EquippedDribble", selectedDribble)
+    end
 end
 
 local function updateSideDribble()
-    if sideDribbleEnabled then player:SetAttribute("EquippedSideDribble", selectedSideDribble)
-    else player:SetAttribute("EquippedSideDribble", "None") end
+    if sideDribbleEnabled then
+        player:SetAttribute("EquippedSideDribble", selectedSideDribble)
+    end
 end
 
 local function updateBallTheme()
-    if ballThemeEnabled then player:SetAttribute("EquippedBallTheme", selectedBallTheme)
-    else player:SetAttribute("EquippedBallTheme", "None") end
+    if ballThemeEnabled then
+        player:SetAttribute("EquippedBallTheme", selectedBallTheme)
+    end
 end
 
 local function updateHitbox()
@@ -570,222 +543,72 @@ player.CharacterAdded:Connect(function(character)
 end)
 
 -- ============================================================
--- CONFIG COLLECT / APPLY / SYNC (flagi Gen2)
+-- CONFIG SYSTEM (Gen2 named configs + slot names file)
 -- ============================================================
-local function collectConfig()
-    return {
-        ballTPEnabled = ballTPEnabled,
-        ballTPKeybind = ballTPKeybind and ballTPKeybind.Name or "LeftControl",
-        ballTrajectoryEnabled = ballTrajectoryEnabled,
-        walkSpeedEnabled = walkSpeedEnabled,
-        walkSpeedValue = tonumber(walkSpeedValue) or 16,
-        jumpPowerEnabled = jumpPowerEnabled,
-        jumpPowerValue = tonumber(jumpPowerValue) or 50,
-        cameraZoomEnabled = cameraZoomEnabled,
-        cameraZoomValue = tonumber(cameraZoomValue) or 20,
-        hitboxEnabled = hitboxEnabled,
-        hitboxX = tonumber(hitboxX) or 4.521,
-        hitboxY = tonumber(hitboxY) or 5.73,
-        hitboxZ = tonumber(hitboxZ) or 2.398,
-        hitboxTransparency = tonumber(hitboxTransparency) or 1,
-        tackleHitboxEnabled = tackleHitboxEnabled,
-        tackleHitboxX = tonumber(tackleHitboxX) or 2.57,
-        tackleHitboxY = tonumber(tackleHitboxY) or 5.73,
-        tackleHitboxZ = tonumber(tackleHitboxZ) or 2.064,
-        tackleHitboxTransparency = tonumber(tackleHitboxTransparency) or 1,
-        homeGoalHitboxEnabled = homeGoalHitboxEnabled,
-        homeGoalHitboxX = tonumber(homeGoalHitboxX) or 31.327,
-        homeGoalHitboxY = tonumber(homeGoalHitboxY) or 11.278,
-        homeGoalHitboxZ = tonumber(homeGoalHitboxZ) or 8.289,
-        homeGoalTransparency = tonumber(homeGoalTransparency) or 1,
-        awayGoalHitboxEnabled = awayGoalHitboxEnabled,
-        awayGoalHitboxX = tonumber(awayGoalHitboxX) or 31.327,
-        awayGoalHitboxY = tonumber(awayGoalHitboxY) or 11.278,
-        awayGoalHitboxZ = tonumber(awayGoalHitboxZ) or 8.289,
-        awayGoalTransparency = tonumber(awayGoalTransparency) or 1,
-        dribbleEnabled = dribbleEnabled,
-        selectedDribble = selectedDribble,
-        sideDribbleEnabled = sideDribbleEnabled,
-        selectedSideDribble = selectedSideDribble,
-        ballThemeEnabled = ballThemeEnabled,
-        selectedBallTheme = selectedBallTheme,
-        notificationsDisabled = notificationsDisabled,
-        currentThemeName = currentThemeName,
-        currentCustomColor = currentCustomColor,
-    }
-end
+local SLOT_FILE = "KSG_HUB_slots.json"
+local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
+local selectedSlot = 1
 
-local function syncUI()
-    local function safeSet(flag, value)
-        pcall(function() Window:Set(flag, value) end)
+local function saveSlotNames()
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(slotNames)
+    end)
+    if ok then
+        pcall(function() writefile(SLOT_FILE, encoded) end)
     end
-    safeSet("BallTP", ballTPEnabled)
-    safeSet("BallTPKeybind", ballTPKeybind)
-    safeSet("BallTrajectoryToggle", ballTrajectoryEnabled)
-    safeSet("WalkspeedToggle", walkSpeedEnabled)
-    safeSet("WalkspeedValue", tostring(walkSpeedValue))
-    safeSet("JumpPowerToggle", jumpPowerEnabled)
-    safeSet("JumpPowerValue", tostring(jumpPowerValue))
-    safeSet("CameraMaxZoomToggle", cameraZoomEnabled)
-    safeSet("CameraMaxZoomValue", tostring(cameraZoomValue))
-    safeSet("HitboxToggle", hitboxEnabled)
-    safeSet("HitboxX", tostring(hitboxX))
-    safeSet("HitboxY", tostring(hitboxY))
-    safeSet("HitboxZ", tostring(hitboxZ))
-    safeSet("HitboxTransparency", tostring(hitboxTransparency))
-    safeSet("TackleHitboxToggle", tackleHitboxEnabled)
-    safeSet("TackleHitboxX", tostring(tackleHitboxX))
-    safeSet("TackleHitboxY", tostring(tackleHitboxY))
-    safeSet("TackleHitboxZ", tostring(tackleHitboxZ))
-    safeSet("TackleHitboxTransparency", tostring(tackleHitboxTransparency))
-    safeSet("HomeGoalHitboxToggle", homeGoalHitboxEnabled)
-    safeSet("HomeGoalHitboxX", tostring(homeGoalHitboxX))
-    safeSet("HomeGoalHitboxY", tostring(homeGoalHitboxY))
-    safeSet("HomeGoalHitboxZ", tostring(homeGoalHitboxZ))
-    safeSet("HomeGoalTransparency", tostring(homeGoalTransparency))
-    safeSet("AwayGoalHitboxToggle", awayGoalHitboxEnabled)
-    safeSet("AwayGoalHitboxX", tostring(awayGoalHitboxX))
-    safeSet("AwayGoalHitboxY", tostring(awayGoalHitboxY))
-    safeSet("AwayGoalHitboxZ", tostring(awayGoalHitboxZ))
-    safeSet("AwayGoalTransparency", tostring(awayGoalTransparency))
-    safeSet("DribblesToggle", dribbleEnabled)
-    safeSet("DribbleDropdown", {selectedDribble})
-    safeSet("SideDribblesToggle", sideDribbleEnabled)
-    safeSet("SideDribbleDropdown", {selectedSideDribble})
-    safeSet("BallThemeToggle", ballThemeEnabled)
-    safeSet("BallThemeDropdown", {selectedBallTheme})
-    safeSet("DisableAllNotifications", notificationsDisabled)
-    safeSet("ThemeDropdown", {currentThemeName})
-    safeSet("CustomColorHex", currentCustomColor)
-    safeSet("ConfigSlotDropdown", {slotNames[selectedSlot]})
-end
-
-local function applyConfig(cfg)
-    if type(cfg) ~= "table" then return end
-    ballTPEnabled = cfg.ballTPEnabled == true
-    if cfg.ballTPKeybind then
-        local ok, key = pcall(function() return Enum.KeyCode[cfg.ballTPKeybind] end)
-        ballTPKeybind = (ok and key) or Enum.KeyCode.LeftControl
-    end
-    ballTrajectoryEnabled = cfg.ballTrajectoryEnabled == true
-    walkSpeedEnabled = cfg.walkSpeedEnabled == true
-    walkSpeedValue = tonumber(cfg.walkSpeedValue) or 16
-    jumpPowerEnabled = cfg.jumpPowerEnabled == true
-    jumpPowerValue = tonumber(cfg.jumpPowerValue) or 50
-    cameraZoomEnabled = cfg.cameraZoomEnabled == true
-    cameraZoomValue = tonumber(cfg.cameraZoomValue) or 20
-    hitboxEnabled = cfg.hitboxEnabled == true
-    hitboxX = tonumber(cfg.hitboxX) or 4.521
-    hitboxY = tonumber(cfg.hitboxY) or 5.73
-    hitboxZ = tonumber(cfg.hitboxZ) or 2.398
-    hitboxTransparency = tonumber(cfg.hitboxTransparency) or 1
-    tackleHitboxEnabled = cfg.tackleHitboxEnabled == true
-    tackleHitboxX = tonumber(cfg.tackleHitboxX) or 2.57
-    tackleHitboxY = tonumber(cfg.tackleHitboxY) or 5.73
-    tackleHitboxZ = tonumber(cfg.tackleHitboxZ) or 2.064
-    tackleHitboxTransparency = tonumber(cfg.tackleHitboxTransparency) or 1
-    homeGoalHitboxEnabled = cfg.homeGoalHitboxEnabled == true
-    homeGoalHitboxX = tonumber(cfg.homeGoalHitboxX) or 31.327
-    homeGoalHitboxY = tonumber(cfg.homeGoalHitboxY) or 11.278
-    homeGoalHitboxZ = tonumber(cfg.homeGoalHitboxZ) or 8.289
-    homeGoalTransparency = tonumber(cfg.homeGoalTransparency) or 1
-    awayGoalHitboxEnabled = cfg.awayGoalHitboxEnabled == true
-    awayGoalHitboxX = tonumber(cfg.awayGoalHitboxX) or 31.327
-    awayGoalHitboxY = tonumber(cfg.awayGoalHitboxY) or 11.278
-    awayGoalHitboxZ = tonumber(cfg.awayGoalHitboxZ) or 8.289
-    awayGoalTransparency = tonumber(cfg.awayGoalTransparency) or 1
-    dribbleEnabled = cfg.dribbleEnabled == true
-    selectedDribble = cfg.selectedDribble or "Float"
-    sideDribbleEnabled = cfg.sideDribbleEnabled == true
-    selectedSideDribble = cfg.selectedSideDribble or "Flair Spin"
-    ballThemeEnabled = cfg.ballThemeEnabled == true
-    selectedBallTheme = cfg.selectedBallTheme or "Snowball"
-    notificationsDisabled = cfg.notificationsDisabled == true
-    currentThemeName = cfg.currentThemeName or "Gray"
-    currentCustomColor = cfg.currentCustomColor or ""
-
-    updateWalkSpeed()
-    updateJumpPower()
-    updateCameraMaxZoomDistance()
-    updateHitbox()
-    updateTackleHitbox()
-    updateHomeGoalHitbox()
-    updateAwayGoalHitbox()
-    updateDribble()
-    updateSideDribble()
-    updateBallTheme()
-    applyNotificationBlock()
-    applyTheme(currentThemeName, currentCustomColor)
-    syncUI()
-end
-
-local function updateSlotDropdownOptions()
-    local opts = { slotNames[1], slotNames[2], slotNames[3] }
-    if slotDropdown then
-        pcall(function() slotDropdown:SetOptions(opts) end)
-        pcall(function() slotDropdown.options = opts end)
-        pcall(function() slotDropdown:Refresh() end)
-    end
-    pcall(function() Window:Set("ConfigSlotDropdown", {slotNames[selectedSlot]}) end)
-end
-
-local function saveConfigSlot(slot, name)
-    ensureFolder()
-    local data = {
-        name = name or ("Config " .. tostring(slot)),
-        savedAt = os.date("%Y-%m-%d %H:%M:%S"),
-        settings = collectConfig()
-    }
-    local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
-    if not ok then return false, "JSON encoding failed" end
-    local path = getConfigPath(slot)
-    local writeOk, writeErr = pcall(function() writefile(path, encoded) end)
-    if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
-    slotNames[slot] = data.name
-    updateSlotDropdownOptions()
-    return true, "Saved: " .. data.name
-end
-
-local function loadConfigSlot(slot)
-    local path = getConfigPath(slot)
-    local isFileOk, isFile = pcall(function() return isfile(path) end)
-    if not isFileOk or not isFile then return false, "No saved config in slot " .. tostring(slot) end
-    local ok, content = pcall(function() return readfile(path) end)
-    if not ok then return false, "File read failed" end
-    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if not decodeOk or type(data) ~= "table" then return false, "Corrupted config file" end
-    applyConfig(data.settings or data)
-    if data.name then slotNames[slot] = data.name end
-    updateSlotDropdownOptions()
-    return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
-end
-
-local function deleteConfigSlot(slot)
-    local path = getConfigPath(slot)
-    local isFileOk, isFile = pcall(function() return isfile(path) end)
-    if not isFileOk or not isFile then return false, "Slot is empty" end
-    local ok, err = pcall(function() delfile(path) end)
-    if not ok then return false, "Delete failed: " .. tostring(err) end
-    slotNames[slot] = "Slot " .. tostring(slot)
-    updateSlotDropdownOptions()
-    return true, "Deleted slot " .. tostring(slot)
-end
-
-local function getConfigSlotInfo(slot)
-    local path = getConfigPath(slot)
-    local isFileOk, isFile = pcall(function() return isfile(path) end)
-    if not isFileOk or not isFile then return nil end
-    local ok, content = pcall(function() return readfile(path) end)
-    if not ok then return nil end
-    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
-    if not decodeOk or type(data) ~= "table" then return nil end
-    return data
 end
 
 local function loadSlotNames()
-    for i = 1, 3 do
-        local info = getConfigSlotInfo(i)
-        if info and info.name then slotNames[i] = info.name end
+    local exists = false
+    pcall(function() exists = isfile(SLOT_FILE) end)
+    if not exists then return end
+    local ok, content = pcall(function() return readfile(SLOT_FILE) end)
+    if not ok then return end
+    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
+    if decodeOk and type(data) == "table" then
+        for i = 1, 3 do
+            if data[i] then slotNames[i] = data[i] end
+        end
+    end
+end
+
+local function updateSlotDropdown()
+    if slotDropdown then
+        local opts = { slotNames[1], slotNames[2], slotNames[3] }
+        pcall(function() slotDropdown:SetOptions(opts) end)
+    end
+end
+
+local function saveCurrentConfig()
+    local name = slotNames[selectedSlot]
+    local ok, err = pcall(function() Window:Save(name) end)
+    if ok then
+        print("[KSG HUB] Saved config: " .. name)
+    else
+        warn("[KSG HUB] Save failed: " .. tostring(err))
+    end
+end
+
+local function loadCurrentConfig()
+    local name = slotNames[selectedSlot]
+    local ok, err = pcall(function() Window:Load(name) end)
+    if ok then
+        print("[KSG HUB] Loaded config: " .. name)
+    else
+        warn("[KSG HUB] Load failed: " .. tostring(err))
+    end
+end
+
+local function deleteCurrentConfig()
+    local name = slotNames[selectedSlot]
+    local ok, err = pcall(function() Window:DeleteConfig(name) end)
+    if ok then
+        slotNames[selectedSlot] = "Slot " .. tostring(selectedSlot)
+        saveSlotNames()
+        updateSlotDropdown()
+        print("[KSG HUB] Deleted config: " .. name)
+    else
+        warn("[KSG HUB] Delete failed: " .. tostring(err))
     end
 end
 
@@ -838,10 +661,11 @@ MiscTab:CreateToggle({
 MiscTab:CreateInput({
     name = "Walkspeed Value",
     value = tostring(walkSpeedValue),
+    numeric = true,
     min = 0, max = 500,
     flag = "WalkspeedValue",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then
             walkSpeedValue = v
             updateWalkSpeed()
@@ -864,10 +688,11 @@ MiscTab:CreateToggle({
 MiscTab:CreateInput({
     name = "JumpPower Value",
     value = tostring(jumpPowerValue),
+    numeric = true,
     min = 0, max = 500,
     flag = "JumpPowerValue",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then
             jumpPowerValue = v
             updateJumpPower()
@@ -890,10 +715,11 @@ MiscTab:CreateToggle({
 MiscTab:CreateInput({
     name = "Camera Max Zoom Distance",
     value = tostring(cameraZoomValue),
+    numeric = true,
     min = 0, max = 500,
     flag = "CameraMaxZoomValue",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v and v >= 0 then
             cameraZoomValue = v
             updateCameraMaxZoomDistance()
@@ -914,10 +740,11 @@ HitboxTab:CreateToggle({
 HitboxTab:CreateInput({
     name = "Hitbox (X)",
     value = tostring(hitboxX),
+    numeric = true,
     min = 0, max = 100,
     flag = "HitboxX",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then hitboxX = v; updateHitbox() end
     end,
 })
@@ -925,10 +752,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Hitbox (Y)",
     value = tostring(hitboxY),
+    numeric = true,
     min = 0, max = 100,
     flag = "HitboxY",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then hitboxY = v; updateHitbox() end
     end,
 })
@@ -936,10 +764,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Hitbox (Z)",
     value = tostring(hitboxZ),
+    numeric = true,
     min = 0, max = 100,
     flag = "HitboxZ",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then hitboxZ = v; updateHitbox() end
     end,
 })
@@ -947,10 +776,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Hitbox Transparency",
     value = tostring(hitboxTransparency),
+    numeric = true,
     min = 0, max = 1,
     flag = "HitboxTransparency",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v and v >= 0 and v <= 1 then hitboxTransparency = v; updateHitbox() end
     end,
 })
@@ -967,10 +797,11 @@ HitboxTab:CreateToggle({
 HitboxTab:CreateInput({
     name = "TackleHitbox (X)",
     value = tostring(tackleHitboxX),
+    numeric = true,
     min = 0, max = 100,
     flag = "TackleHitboxX",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then tackleHitboxX = v; updateTackleHitbox() end
     end,
 })
@@ -978,10 +809,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "TackleHitbox (Y)",
     value = tostring(tackleHitboxY),
+    numeric = true,
     min = 0, max = 100,
     flag = "TackleHitboxY",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then tackleHitboxY = v; updateTackleHitbox() end
     end,
 })
@@ -989,10 +821,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "TackleHitbox (Z)",
     value = tostring(tackleHitboxZ),
+    numeric = true,
     min = 0, max = 100,
     flag = "TackleHitboxZ",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then tackleHitboxZ = v; updateTackleHitbox() end
     end,
 })
@@ -1000,10 +833,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "TackleHitbox Transparency",
     value = tostring(tackleHitboxTransparency),
+    numeric = true,
     min = 0, max = 1,
     flag = "TackleHitboxTransparency",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v and v >= 0 and v <= 1 then tackleHitboxTransparency = v; updateTackleHitbox() end
     end,
 })
@@ -1020,10 +854,11 @@ HitboxTab:CreateToggle({
 HitboxTab:CreateInput({
     name = "Home Goal Hitbox (X)",
     value = tostring(homeGoalHitboxX),
+    numeric = true,
     min = 0, max = 200,
     flag = "HomeGoalHitboxX",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then homeGoalHitboxX = v; updateHomeGoalHitbox() end
     end,
 })
@@ -1031,10 +866,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Home Goal Hitbox (Y)",
     value = tostring(homeGoalHitboxY),
+    numeric = true,
     min = 0, max = 200,
     flag = "HomeGoalHitboxY",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then homeGoalHitboxY = v; updateHomeGoalHitbox() end
     end,
 })
@@ -1042,10 +878,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Home Goal Hitbox (Z)",
     value = tostring(homeGoalHitboxZ),
+    numeric = true,
     min = 0, max = 200,
     flag = "HomeGoalHitboxZ",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then homeGoalHitboxZ = v; updateHomeGoalHitbox() end
     end,
 })
@@ -1053,10 +890,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Home Goal Transparency",
     value = tostring(homeGoalTransparency),
+    numeric = true,
     min = 0, max = 1,
     flag = "HomeGoalTransparency",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v and v >= 0 and v <= 1 then homeGoalTransparency = v; updateHomeGoalHitbox() end
     end,
 })
@@ -1073,10 +911,11 @@ HitboxTab:CreateToggle({
 HitboxTab:CreateInput({
     name = "Away Goal Hitbox (X)",
     value = tostring(awayGoalHitboxX),
+    numeric = true,
     min = 0, max = 200,
     flag = "AwayGoalHitboxX",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then awayGoalHitboxX = v; updateAwayGoalHitbox() end
     end,
 })
@@ -1084,10 +923,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Away Goal Hitbox (Y)",
     value = tostring(awayGoalHitboxY),
+    numeric = true,
     min = 0, max = 200,
     flag = "AwayGoalHitboxY",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then awayGoalHitboxY = v; updateAwayGoalHitbox() end
     end,
 })
@@ -1095,10 +935,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Away Goal Hitbox (Z)",
     value = tostring(awayGoalHitboxZ),
+    numeric = true,
     min = 0, max = 200,
     flag = "AwayGoalHitboxZ",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v then awayGoalHitboxZ = v; updateAwayGoalHitbox() end
     end,
 })
@@ -1106,10 +947,11 @@ HitboxTab:CreateInput({
 HitboxTab:CreateInput({
     name = "Away Goal Transparency",
     value = tostring(awayGoalTransparency),
+    numeric = true,
     min = 0, max = 1,
     flag = "AwayGoalTransparency",
-    callback = function(text)
-        local v = tonumber(text)
+    callback = function(value)
+        local v = tonumber(value)
         if v and v >= 0 and v <= 1 then awayGoalTransparency = v; updateAwayGoalHitbox() end
     end,
 })
@@ -1133,12 +975,10 @@ CosmeticsTab:CreateDropdown({
         "Sleigh Dribble", "Glitch Step", "Rainbow Snowboard Carve",
         "Snowboard Carve", "Sombrero Flick", "Tornado Spin", "None"
     },
-    value = {"Float"},
-    multiple = false,
+    value = "Float",
     flag = "DribbleDropdown",
     callback = function(selected)
-        local val = type(selected) == "table" and selected[1] or selected
-        selectedDribble = val
+        selectedDribble = selected
         updateDribble()
     end,
 })
@@ -1160,12 +1000,10 @@ CosmeticsTab:CreateDropdown({
         "Ball Roll", "Stepover Out In", "Stepover In Out", "Elastico",
         "Roulette", "None"
     },
-    value = {"Flair Spin"},
-    multiple = false,
+    value = "Flair Spin",
     flag = "SideDribbleDropdown",
     callback = function(selected)
-        local val = type(selected) == "table" and selected[1] or selected
-        selectedSideDribble = val
+        selectedSideDribble = selected
         updateSideDribble()
     end,
 })
@@ -1195,12 +1033,10 @@ CosmeticsTab:CreateDropdown({
         "Money Bag Football", "Sunset Palms Ball", "Valor Ball", "Snowman Ball",
         "Snowflake Football", "Cube"
     },
-    value = {"Snowball"},
-    multiple = false,
+    value = "Snowball",
     flag = "BallThemeDropdown",
     callback = function(selected)
-        local val = type(selected) == "table" and selected[1] or selected
-        selectedBallTheme = val
+        selectedBallTheme = selected
         updateBallTheme()
     end,
 })
@@ -1221,32 +1057,24 @@ SettingsTab:CreateToggle({
 SettingsTab:CreateSection({ name = "Appearance" })
 
 SettingsTab:CreateDropdown({
-    name = "UI Color Theme",
-    options = {
-        "Gray", "Amethyst", "Ocean", "Emerald", "Crimson", "Sunset",
-        "Rose", "Midnight", "Forest", "Gold", "Ice",
-        "Monochrome", "Lavender", "Neon", "Dark"
-    },
-    value = {"Gray"},
-    multiple = false,
+    name = "UI Theme",
+    options = { "Default", "Cobalt", "Ember", "Amethyst", "Frost", "Rose" },
+    value = "Default",
     flag = "ThemeDropdown",
     callback = function(selected)
-        local val = type(selected) == "table" and selected[1] or selected
-        currentThemeName = val
-        currentCustomColor = ""
-        applyTheme(currentThemeName, "")
+        currentThemeName = selected
+        currentCustomColor = nil
+        applyTheme()
     end,
 })
 
-SettingsTab:CreateInput({
-    name = "Custom Color (HEX)",
-    value = "",
-    flag = "CustomColorHex",
-    callback = function(text)
-        if text and text ~= "" then
-            currentCustomColor = text
-            applyTheme(currentThemeName, text)
-        end
+SettingsTab:CreateColorPicker({
+    name = "Accent Color",
+    color = Color3.fromRGB(120, 122, 135),
+    flag = "AccentColor",
+    callback = function(color, alpha)
+        currentCustomColor = color
+        applyTheme()
     end,
 })
 
@@ -1258,61 +1086,52 @@ loadSlotNames()
 slotDropdown = ConfigTab:CreateDropdown({
     name = "Config Slot",
     options = { slotNames[1], slotNames[2], slotNames[3] },
-    value = { slotNames[selectedSlot] },
-    multiple = false,
+    value = slotNames[selectedSlot],
     flag = "ConfigSlotDropdown",
     callback = function(selected)
-        local chosen = type(selected) == "table" and selected[1] or selected
         for i, n in ipairs(slotNames) do
-            if n == chosen then selectedSlot = i; break end
+            if n == selected then selectedSlot = i; break end
         end
     end,
 })
 
 ConfigTab:CreateInput({
     name = "Config Name",
-    value = configName,
+    value = "My Config",
     flag = "ConfigNameInput",
     callback = function(text)
-        if text and text ~= "" then configName = text end
+        if text and text ~= "" then
+            -- zapamiętaj nazwę do użycia przy zapisie
+        end
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Save Config to Slot",
     callback = function()
-        local ok, msg = saveConfigSlot(selectedSlot, configName)
-        print("[KSG HUB Config] " .. tostring(msg))
+        saveCurrentConfig()
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Load Config from Slot",
     callback = function()
-        local ok, msg = loadConfigSlot(selectedSlot)
-        print("[KSG HUB Config] " .. tostring(msg))
+        loadCurrentConfig()
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Delete Config from Slot",
     callback = function()
-        local ok, msg = deleteConfigSlot(selectedSlot)
-        print("[KSG HUB Config] " .. tostring(msg))
+        deleteCurrentConfig()
     end,
 })
 
 ConfigTab:CreateButton({
     name = "Slot Info",
     callback = function()
-        local info = getConfigSlotInfo(selectedSlot)
-        local msg
-        if info then
-            msg = "Slot " .. selectedSlot .. ": " .. tostring(info.name) .. " | saved: " .. tostring(info.savedAt)
-        else
-            msg = "Slot " .. selectedSlot .. " is empty"
-        end
-        print("[KSG HUB Config] " .. tostring(msg))
+        local name = slotNames[selectedSlot]
+        print("[KSG HUB] Slot " .. selectedSlot .. ": " .. name)
     end,
 })
 
@@ -1331,7 +1150,7 @@ task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
-    applyTheme(currentThemeName, currentCustomColor)
+    applyTheme()
 end)
 
 -- ============================================================
