@@ -6,7 +6,7 @@ local Window = Rayfield:CreateWindow({
    LoadingTitle = nil,
    LoadingSubtitle = nil,
    ShowText = "Rafa",
-   Theme = "Gray",
+   Theme = "Dark",
    ToggleUIKeybind = "K",
    DisableRayfieldPrompts = true,
    DisableBuildWarnings = true,
@@ -62,109 +62,42 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (poprawione – przemalowuje przyciski)
+-- THEME / COLOR SYSTEM (natywne motywy Rayfielda – natychmiastowe)
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local THEMES = {
-    Gray       = { bg = Color3.fromRGB(26, 27, 34), panel = Color3.fromRGB(36, 37, 46), button = Color3.fromRGB(48, 49, 60), accent = Color3.fromRGB(120, 122, 135), text = Color3.fromRGB(235, 235, 240) },
-    Amethyst   = { bg = Color3.fromRGB(24, 18, 44), panel = Color3.fromRGB(36, 28, 62), button = Color3.fromRGB(52, 40, 86), accent = Color3.fromRGB(138, 43, 226), text = Color3.fromRGB(240, 235, 255) },
-    Ocean      = { bg = Color3.fromRGB(14, 24, 40), panel = Color3.fromRGB(22, 36, 58), button = Color3.fromRGB(32, 52, 82), accent = Color3.fromRGB(0, 119, 255), text = Color3.fromRGB(230, 240, 255) },
-    Emerald    = { bg = Color3.fromRGB(12, 28, 22), panel = Color3.fromRGB(20, 42, 34), button = Color3.fromRGB(30, 60, 48), accent = Color3.fromRGB(0, 180, 120), text = Color3.fromRGB(225, 250, 240) },
-    Crimson    = { bg = Color3.fromRGB(32, 14, 18), panel = Color3.fromRGB(48, 22, 28), button = Color3.fromRGB(68, 30, 38), accent = Color3.fromRGB(220, 40, 60), text = Color3.fromRGB(255, 230, 235) },
-    Sunset     = { bg = Color3.fromRGB(48, 20, 8), panel = Color3.fromRGB(70, 32, 14), button = Color3.fromRGB(96, 44, 20), accent = Color3.fromRGB(255, 90, 20), text = Color3.fromRGB(255, 235, 220) },
-    Rose       = { bg = Color3.fromRGB(36, 14, 24), panel = Color3.fromRGB(54, 22, 36), button = Color3.fromRGB(76, 30, 50), accent = Color3.fromRGB(255, 80, 140), text = Color3.fromRGB(255, 230, 240) },
-    Midnight   = { bg = Color3.fromRGB(10, 10, 22), panel = Color3.fromRGB(18, 18, 36), button = Color3.fromRGB(28, 28, 52), accent = Color3.fromRGB(60, 60, 120), text = Color3.fromRGB(225, 225, 245) },
-    Forest     = { bg = Color3.fromRGB(12, 24, 14), panel = Color3.fromRGB(20, 36, 24), button = Color3.fromRGB(30, 52, 36), accent = Color3.fromRGB(40, 140, 60), text = Color3.fromRGB(225, 245, 230) },
-    Gold       = { bg = Color3.fromRGB(34, 30, 10), panel = Color3.fromRGB(50, 44, 16), button = Color3.fromRGB(70, 60, 24), accent = Color3.fromRGB(255, 200, 40), text = Color3.fromRGB(255, 250, 225) },
-    Ice        = { bg = Color3.fromRGB(12, 24, 32), panel = Color3.fromRGB(20, 38, 50), button = Color3.fromRGB(30, 54, 70), accent = Color3.fromRGB(120, 220, 255), text = Color3.fromRGB(230, 250, 255) },
-    Monochrome = { bg = Color3.fromRGB(20, 20, 20), panel = Color3.fromRGB(32, 32, 32), button = Color3.fromRGB(44, 44, 44), accent = Color3.fromRGB(160, 160, 160), text = Color3.fromRGB(235, 235, 235) },
-    Lavender   = { bg = Color3.fromRGB(38, 34, 58), panel = Color3.fromRGB(52, 46, 78), button = Color3.fromRGB(70, 62, 104), accent = Color3.fromRGB(200, 160, 255), text = Color3.fromRGB(245, 240, 255) },
-    Neon       = { bg = Color3.fromRGB(8, 20, 16), panel = Color3.fromRGB(14, 32, 26), button = Color3.fromRGB(22, 48, 40), accent = Color3.fromRGB(0, 255, 180), text = Color3.fromRGB(220, 255, 245) },
-    Dark       = { bg = Color3.fromRGB(8, 8, 8), panel = Color3.fromRGB(18, 18, 18), button = Color3.fromRGB(28, 28, 28), accent = Color3.fromRGB(70, 70, 70), text = Color3.fromRGB(220, 220, 220) },
+local RAYFIELD_THEME_MAP = {
+    Gray       = "Dark",
+    Amethyst   = "Amethyst",
+    Ocean      = "Ocean",
+    Emerald    = "Green",
+    Crimson    = "Crimson",
+    Sunset     = "Orange",
+    Rose       = "Pink",
+    Midnight   = "Midnight",
+    Forest     = "Green",
+    Gold       = "Yellow",
+    Ice        = "Cyan",
+    Monochrome = "Monochrome",
+    Lavender   = "Violet",
+    Neon       = "Cyan",
+    Dark       = "Dark",
 }
 
-local function currentPalette()
-    local t = THEMES[currentThemeName] or THEMES.Gray
-    if currentCustomColor ~= "" then
-        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
-        if ok and c then
-            return {
-                bg = Color3.fromRGB(20, 20, 24),
-                panel = Color3.fromRGB(32, 32, 38),
-                button = Color3.fromRGB(44, 44, 52),
-                accent = c,
-                text = Color3.fromRGB(240, 240, 245),
-            }
-        end
-    end
-    return t
-end
+local function applyTheme(themeName, customHex)
+    local rfTheme = RAYFIELD_THEME_MAP[themeName] or "Dark"
+    pcall(function() Rayfield:SetTheme(rfTheme) end)
 
-local function paintObject(obj, p)
-    if obj:IsA("Frame") then
-        local n = obj.Name:lower()
-        if n:find("main") or n:find("root") or n:find("container") then
-            pcall(function() obj.BackgroundColor3 = p.bg end)
-        elseif n:find("button") or n:find("btn") or n:find("toggle") then
-            pcall(function() obj.BackgroundColor3 = p.button end)
-        elseif n:find("tab") or n:find("section") or n:find("element") or n:find("card") then
-            pcall(function() obj.BackgroundColor3 = p.panel end)
-        else
-            pcall(function() obj.BackgroundColor3 = p.panel end)
-        end
-    elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
-        local isActive = false
-        pcall(function() isActive = obj:GetAttribute("Active") == true end)
-        if isActive then
-            pcall(function() obj.BackgroundColor3 = p.accent end)
-        elseif obj.BackgroundTransparency < 1 then
-            pcall(function() obj.BackgroundColor3 = p.button end)
-        end
-        pcall(function() obj.TextColor3 = p.text end)
-    elseif obj:IsA("TextLabel") then
-        pcall(function() obj.TextColor3 = p.text end)
-    elseif obj:IsA("TextBox") then
-        pcall(function()
-            obj.BackgroundColor3 = p.panel
-            obj.TextColor3 = p.text
-            obj.PlaceholderColor3 = p.text
-        end)
-    elseif obj:IsA("ScrollingFrame") then
-        pcall(function() obj.BackgroundColor3 = p.bg end)
-        pcall(function() obj.ScrollBarImageColor3 = p.accent end)
-    end
-end
-
-local function applyThemeToUI()
-    local p = currentPalette()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            local inRayfield = false
-            local cur = obj
-            while cur and cur ~= parent do
-                if cur.Name:lower():find("rayfield") then inRayfield = true; break end
-                cur = cur.Parent
-            end
-            if inRayfield then
-                paintObject(obj, p)
-            end
-        end
-    end
-    if currentThemeName and currentThemeName ~= "" then
-        pcall(function() Rayfield:SetTheme(currentThemeName) end)
-    end
-    if currentCustomColor ~= "" then
-        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
-        if ok and c then
+    if customHex and customHex ~= "" then
+        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
+        if ok and color then
             pcall(function()
                 if Rayfield.ModifyTheme then
                     Rayfield:ModifyTheme({
-                        { "Accent", c },
-                        { "AccentDark", c:Lerp(Color3.new(0,0,0), 0.35) },
-                        { "AccentLight", c:Lerp(Color3.new(1,1,1), 0.35) },
+                        { "Accent", color },
+                        { "AccentDark", color:Lerp(Color3.new(0,0,0), 0.35) },
+                        { "AccentLight", color:Lerp(Color3.new(1,1,1), 0.35) },
                     })
                 end
             end)
@@ -601,7 +534,7 @@ local function applyConfig(cfg)
     updateSideDribble()
     updateBallTheme()
     applyNotificationBlock()
-    applyThemeToUI()
+    applyTheme(currentThemeName, currentCustomColor)
 
     if Rayfield.SetFlags then
         pcall(function()
@@ -1127,7 +1060,7 @@ SettingsTab:CreateDropdown({
     Callback = function(Options)
         currentThemeName = Options[1]
         currentCustomColor = ""
-        applyThemeToUI()
+        applyTheme(currentThemeName, "")
     end,
 })
 
@@ -1137,7 +1070,7 @@ SettingsTab:CreateInput({
     Callback = function(Text)
         if Text and Text ~= "" then
             currentCustomColor = Text
-            applyThemeToUI()
+            applyTheme(currentThemeName, Text)
         end
     end,
 })
@@ -1217,40 +1150,14 @@ AboutTab:CreateParagraph({
 })
 
 -- ============================================================
--- POST-UI
+-- POST-UI (bez pętli co 1 s – żeby nie zamulać)
 -- ============================================================
 task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
-    applyThemeToUI()
+    applyTheme(currentThemeName, currentCustomColor)
 end)
-
-task.spawn(function()
-    while true do
-        task.wait(1)
-        replaceBranding()
-        applyThemeToUI()
-    end
-end)
-
--- Nasłuch nowo dodanych elementów UI (przemalowanie na bieżąco)
-local function watchNewUI(parent)
-    parent.DescendantAdded:Connect(function(obj)
-        task.defer(function()
-            local p = currentPalette()
-            paintObject(obj, p)
-            if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-                pcall(function()
-                    if obj.Text:lower():find("rayfield") then obj.Text = "Rafa" end
-                    if obj.Text == "button" then obj.Text = "" end
-                end)
-            end
-        end)
-    end)
-end
-pcall(function() watchNewUI(CoreGui) end)
-pcall(function() watchNewUI(player:WaitForChild("PlayerGui")) end)
 
 -- ============================================================
 -- HEARTBEAT
