@@ -77,10 +77,20 @@ local function replaceBranding()
         for _, obj in ipairs(parent:GetDescendants()) do
             if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
                 pcall(function()
-                    if obj.Text == "button" then
+                    local t = obj.Text
+                    if t == "button" then
                         obj.Text = ""
+                    elseif t:lower():find("rayfield") or t:lower():find("tap to show") then
+                        obj.Text = ""
+                        obj.Visible = false
                     end
                 end)
+            end
+            if obj:IsA("Frame") or obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
+                local n = obj.Name:lower()
+                if n:find("rayfield") and not n:find("main") and not n:find("window") then
+                    pcall(function() obj.Visible = false end)
+                end
             end
         end
     end
@@ -1083,7 +1093,7 @@ ConfigTab:CreateButton({
 })
 
 -- ============================================================
--- ABOUT TAB (poprawny CreateText: name + text)
+-- ABOUT TAB
 -- ============================================================
 local AboutTab = Window:CreateTab({ name = "About" })
 AboutTab:CreateSection({ name = "About" })
@@ -1103,34 +1113,10 @@ task.defer(function()
     applyTheme(currentTheme, nil)
 end)
 
--- ============================================================
--- KURSOR: blokuj po ukryciu okna
--- ============================================================
-local function isWindowVisible()
-    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
-    for _, parent in ipairs(containers) do
-        for _, obj in ipairs(parent:GetDescendants()) do
-            if obj:IsA("ScreenGui") and obj.Name:lower():find("rayfield") then
-                for _, child in ipairs(obj:GetDescendants()) do
-                    if child:IsA("Frame") and (child.Name:lower():find("main") or child.Name:lower():find("window")) then
-                        return child.Visible
-                    end
-                end
-            end
-        end
-    end
-    return false
-end
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.K then
-        task.defer(function()
-            task.wait(0.1)
-            if not isWindowVisible() then
-                UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-            end
-        end)
+task.spawn(function()
+    while true do
+        task.wait(2)
+        replaceBranding()
     end
 end)
 
