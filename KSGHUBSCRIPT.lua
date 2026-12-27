@@ -5,8 +5,7 @@ local Window = Rayfield:CreateWindow({
    Icon = 0,
    LoadingTitle = "Best FSS scripts",
    LoadingSubtitle = "by LazixRobloxx",
-   ShowText = "Rayfield",
-   Theme = "Amethyst",
+   ShowText = "Rafa",
 
    ToggleUIKeybind = "K",
 
@@ -32,10 +31,11 @@ local Window = Rayfield:CreateWindow({
    }
 })
 
--- Services
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 
@@ -46,18 +46,12 @@ local notificationsDisabled = false
 local originalRayfieldNotify = Rayfield.Notify
 
 Rayfield.Notify = function(self, ...)
-    if notificationsDisabled then
-        return
-    end
+    if notificationsDisabled then return end
     return originalRayfieldNotify(self, ...)
 end
 
 local function applyNotificationBlock()
-    local containers = {
-        game:GetService("CoreGui"),
-        player:WaitForChild("PlayerGui")
-    }
-
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
         for _, obj in ipairs(parent:GetDescendants()) do
             if obj:IsA("ScreenGui") and (
@@ -79,42 +73,174 @@ end
 local currentThemeName = "Amethyst"
 local currentCustomColor = ""
 
+local THEME_COLORS = {
+    Amethyst   = Color3.fromRGB(138, 43, 226),
+    Ocean      = Color3.fromRGB(0, 119, 255),
+    Emerald    = Color3.fromRGB(0, 180, 120),
+    Crimson    = Color3.fromRGB(220, 40, 60),
+    Sunset     = Color3.fromRGB(255, 120, 40),
+    Rose       = Color3.fromRGB(255, 80, 140),
+    Midnight   = Color3.fromRGB(60, 60, 120),
+    Forest     = Color3.fromRGB(40, 140, 60),
+    Gold       = Color3.fromRGB(220, 180, 40),
+    Ice        = Color3.fromRGB(120, 220, 255),
+    Monochrome = Color3.fromRGB(160, 160, 160),
+    Lavender   = Color3.fromRGB(180, 140, 255),
+    Neon       = Color3.fromRGB(0, 255, 180),
+    Dark       = Color3.fromRGB(70, 70, 70),
+}
+
 local function applyTheme(themeName, customHex)
+    local accent = THEME_COLORS[themeName] or THEME_COLORS.Amethyst
+
     if customHex and customHex ~= "" then
-        local ok, color = pcall(function()
-            return Color3.fromHex(customHex)
-        end)
-        if ok and color then
-            pcall(function()
-                Rayfield:SetTheme({
-                    Accent = color,
-                    AccentDark = color:Lerp(Color3.new(0,0,0), 0.35),
-                    AccentLight = color:Lerp(Color3.new(1,1,1), 0.35),
-                    Background = Color3.fromRGB(20, 20, 28),
-                    BackgroundSecondary = Color3.fromRGB(28, 28, 40),
-                    Text = Color3.fromRGB(240, 240, 245),
-                    Placeholder = Color3.fromRGB(150, 150, 165),
-                })
-            end)
-            return
-        end
+        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
+        if ok and color then accent = color end
     end
 
-    local ok = pcall(function()
-        Rayfield:SetTheme(themeName)
+    if themeName and themeName ~= "" then
+        pcall(function() Rayfield:SetTheme(themeName) end)
+    end
+
+    pcall(function()
+        if Rayfield.ModifyTheme then
+            Rayfield:ModifyTheme({
+                { "Accent", accent },
+                { "AccentDark", accent:Lerp(Color3.new(0,0,0), 0.35) },
+                { "AccentLight", accent:Lerp(Color3.new(1,1,1), 0.35) },
+            })
+        elseif Rayfield.SetTheme then
+            Rayfield:SetTheme({
+                Accent = accent,
+                AccentDark = accent:Lerp(Color3.new(0,0,0), 0.35),
+                AccentLight = accent:Lerp(Color3.new(1,1,1), 0.35),
+            })
+        end
     end)
-    if not ok then
-        pcall(function()
-            Rayfield:SetTheme("Amethyst")
-        end)
+
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("Frame") or obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                local isAccent = false
+                pcall(function()
+                    isAccent = obj:GetAttribute("RayfieldAccent") == true
+                end)
+                if isAccent and obj.BackgroundColor3 then
+                    pcall(function() obj.BackgroundColor3 = accent end)
+                end
+            end
+        end
     end
 end
 
 -- ============================================================
--- CONFIG SYSTEM (persistent, 3 slots)
+-- WINDOW RESIZE + BRANDING CLEANUP
+-- ============================================================
+local MIN_W, MIN_H = 480, 320
+local MAX_W, MAX_H = 1600, 1000
+local currentW, currentH = 600, 420
+
+local function clampWindowSize(w, h)
+    return math.clamp(w, MIN_W, MAX_W), math.clamp(h, MIN_H, MAX_H)
+end
+
+local function findMainFrame()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("Frame") and (
+                obj.Name:lower():find("main") or
+                obj.Name:lower():find("rayfield")
+            ) then
+                return obj
+            end
+        end
+    end
+    return nil
+end
+
+local function applyWindowSize(w, h)
+    currentW, currentH = clampWindowSize(w, h)
+    local frame = findMainFrame()
+    if frame then
+        pcall(function()
+            frame.Size = UDim2.new(0, currentW, 0, currentH)
+        end)
+    end
+end
+
+local function stripButtonPlaceholders()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                pcall(function()
+                    if obj.Text == "button" then
+                        obj.Text = ""
+                    elseif obj.Text == "Rayfield" then
+                        obj.Text = "Rafa"
+                    end
+                end)
+            end
+        end
+    end
+end
+
+local function attachResizeHandle()
+    local frame = findMainFrame()
+    if not frame then return end
+
+    local handle = Instance.new("TextButton")
+    handle.Name = "KSGResizeHandle"
+    handle.Size = UDim2.new(0, 18, 0, 18)
+    handle.Position = UDim2.new(1, -18, 1, -18)
+    handle.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    handle.BackgroundTransparency = 0.3
+    handle.BorderSizePixel = 0
+    handle.Text = "◢"
+    handle.TextColor3 = Color3.fromRGB(220, 220, 230)
+    handle.TextSize = 14
+    handle.AutoButtonColor = false
+    handle.Parent = frame
+
+    local dragging = false
+    local startMouse, startSize
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            startMouse = input.Position
+            startSize = frame.AbsoluteSize
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement or
+            input.UserInputType == Enum.UserInputType.Touch
+        ) then
+            local delta = input.Position - startMouse
+            applyWindowSize(startSize.X + delta.X, startSize.Y + delta.Y)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+-- ============================================================
+-- CONFIG SYSTEM
 -- ============================================================
 local CONFIG_FOLDER = "KSG_HUB"
-local CONFIG_SLOTS = 3
+local slotNames = { "Slot 1", "Slot 2", "Slot 3" }
+local selectedSlot = 1
+local configName = "My Config"
 
 local function ensureFolder()
     if isfolder and not isfolder(CONFIG_FOLDER) then
@@ -124,6 +250,243 @@ end
 
 local function getConfigPath(slot)
     return CONFIG_FOLDER .. "/config_" .. tostring(slot) .. ".json"
+end
+
+-- ==== ZMIENNE STANU (PRZED collectConfig/applyConfig) ====
+local walkSpeedEnabled = false
+local walkSpeedValue = 16
+local originalWalkSpeed = nil
+local speedConnection
+
+local jumpPowerEnabled = false
+local jumpPowerValue = 50
+local originalJumpPower = nil
+local jumpConnection
+
+local hitboxEnabled = false
+local hitboxX = 4.521
+local hitboxY = 5.73
+local hitboxZ = 2.398
+local hitboxTransparency = 1
+
+local tackleHitboxEnabled = false
+local tackleHitboxX = 2.57
+local tackleHitboxY = 5.73
+local tackleHitboxZ = 2.064
+local tackleHitboxTransparency = 1
+
+local homeGoalHitboxEnabled = false
+local awayGoalHitboxEnabled = false
+local homeGoalHitboxX = 31.327
+local homeGoalHitboxY = 11.278
+local homeGoalHitboxZ = 8.289
+local awayGoalHitboxX = 31.327
+local awayGoalHitboxY = 11.278
+local awayGoalHitboxZ = 8.289
+local originalHomeGoalHitboxSize = nil
+local originalAwayGoalHitboxSize = nil
+local homeGoalTransparency = 1
+local awayGoalTransparency = 1
+local originalHomeGoalTransparency = nil
+local originalAwayGoalTransparency = nil
+
+local ballTrajectoryEnabled = false
+local trajectoryBall = nil
+local trajectoryStateConnection = nil
+local lastVelocity = Vector3.zero
+local predicting = false
+
+local trajectoryFolder = Instance.new("Folder")
+trajectoryFolder.Name = "TrajectoryLine"
+trajectoryFolder.Parent = workspace
+
+local KICK_THRESHOLD = 8
+local SAMPLE_DELAY = 0.05
+local SIM_STEP = 0.05
+local SIM_DURATION = 1
+local LINE_LIFETIME = 2
+local LINE_THICKNESS = 0.15
+
+local originalHitboxSize = nil
+local originalHitboxTransparency = nil
+local originalTackleHitboxSize = nil
+local originalTackleHitboxTransparency = nil
+
+local ballTPEnabled = false
+local ballTPKeybind = Enum.KeyCode.LeftControl
+
+local selectedDribble = "Float"
+local dribbleEnabled = false
+local selectedSideDribble = "Flair Spin"
+local sideDribbleEnabled = false
+local selectedBallTheme = "Snowball"
+local ballThemeEnabled = false
+
+local cameraZoomEnabled = false
+local cameraZoomValue = 20
+
+-- ==== FUNKCJE AKTUALIZUJĄCE ====
+local function clearTrajectoryLine()
+    for _, child in ipairs(trajectoryFolder:GetChildren()) do
+        child:Destroy()
+    end
+end
+
+local function updateDribble()
+    if dribbleEnabled then
+        player:SetAttribute("EquippedDribble", selectedDribble)
+    else
+        player:SetAttribute("EquippedDribble", "None")
+    end
+end
+
+local function updateSideDribble()
+    if sideDribbleEnabled then
+        player:SetAttribute("EquippedSideDribble", selectedSideDribble)
+    else
+        player:SetAttribute("EquippedSideDribble", "None")
+    end
+end
+
+local function updateBallTheme()
+    if ballThemeEnabled then
+        player:SetAttribute("EquippedBallTheme", selectedBallTheme)
+    else
+        player:SetAttribute("EquippedBallTheme", "None")
+    end
+end
+
+local function updateHitbox()
+    local character = player.Character
+    if not character then return end
+    local hitbox = character:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if hitboxEnabled then
+            if not originalHitboxSize then originalHitboxSize = hitbox.Size end
+            if not originalHitboxTransparency then originalHitboxTransparency = hitbox.Transparency end
+            hitbox.Size = Vector3.new(hitboxX, hitboxY, hitboxZ)
+            hitbox.Transparency = hitboxTransparency
+        else
+            if originalHitboxSize then hitbox.Size = originalHitboxSize end
+            if originalHitboxTransparency then hitbox.Transparency = originalHitboxTransparency end
+        end
+    end
+end
+
+local function updateTackleHitbox()
+    local character = player.Character
+    if not character then return end
+    local tackleHitbox = character:FindFirstChild("TackleHitbox")
+    if tackleHitbox and tackleHitbox:IsA("BasePart") then
+        if tackleHitboxEnabled then
+            if not originalTackleHitboxSize then originalTackleHitboxSize = tackleHitbox.Size end
+            if not originalTackleHitboxTransparency then originalTackleHitboxTransparency = tackleHitbox.Transparency end
+            tackleHitbox.Size = Vector3.new(tackleHitboxX, tackleHitboxY, tackleHitboxZ)
+            tackleHitbox.Transparency = tackleHitboxTransparency
+        else
+            if originalTackleHitboxSize then tackleHitbox.Size = originalTackleHitboxSize end
+            if originalTackleHitboxTransparency then tackleHitbox.Transparency = originalTackleHitboxTransparency end
+        end
+    end
+end
+
+local function findStadiumRoot()
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj.Name:match("^Stadium") then
+            return obj
+        end
+    end
+    return nil
+end
+
+local function updateHomeGoalHitbox()
+    local root = findStadiumRoot()
+    if not root then return end
+    local teams = root:FindFirstChild("Teams")
+    local home = teams and teams:FindFirstChild("Home")
+    local goal = home and home:FindFirstChild("Goal")
+    local hitbox = goal and goal:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if homeGoalHitboxEnabled then
+            if not originalHomeGoalHitboxSize then originalHomeGoalHitboxSize = hitbox.Size end
+            if not originalHomeGoalTransparency then originalHomeGoalTransparency = hitbox.Transparency end
+            hitbox.Size = Vector3.new(homeGoalHitboxX, homeGoalHitboxY, homeGoalHitboxZ)
+            hitbox.Transparency = homeGoalTransparency
+        else
+            if originalHomeGoalHitboxSize then hitbox.Size = originalHomeGoalHitboxSize end
+            if originalHomeGoalTransparency then hitbox.Transparency = originalHomeGoalTransparency end
+        end
+    end
+end
+
+local function updateAwayGoalHitbox()
+    local root = findStadiumRoot()
+    if not root then return end
+    local teams = root:FindFirstChild("Teams")
+    local away = teams and teams:FindFirstChild("Away")
+    local goal = away and away:FindFirstChild("Goal")
+    local hitbox = goal and goal:FindFirstChild("Hitbox")
+    if hitbox and hitbox:IsA("BasePart") then
+        if awayGoalHitboxEnabled then
+            if not originalAwayGoalHitboxSize then originalAwayGoalHitboxSize = hitbox.Size end
+            if not originalAwayGoalTransparency then originalAwayGoalTransparency = hitbox.Transparency end
+            hitbox.Size = Vector3.new(awayGoalHitboxX, awayGoalHitboxY, awayGoalHitboxZ)
+            hitbox.Transparency = awayGoalTransparency
+        else
+            if originalAwayGoalHitboxSize then hitbox.Size = originalAwayGoalHitboxSize end
+            if originalAwayGoalTransparency then hitbox.Transparency = originalAwayGoalTransparency end
+        end
+    end
+end
+
+local function updateWalkSpeed()
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
+    if speedConnection then
+        speedConnection:Disconnect()
+        speedConnection = nil
+    end
+    if walkSpeedEnabled then
+        speedConnection = RunService.RenderStepped:Connect(function()
+            if humanoid.Parent and humanoid.WalkSpeed ~= walkSpeedValue then
+                humanoid.WalkSpeed = walkSpeedValue
+            end
+        end)
+    else
+        humanoid.WalkSpeed = originalWalkSpeed
+    end
+end
+
+local function updateJumpPower()
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
+    if jumpConnection then
+        jumpConnection:Disconnect()
+        jumpConnection = nil
+    end
+    if jumpPowerEnabled then
+        jumpConnection = RunService.RenderStepped:Connect(function()
+            if humanoid.Parent and humanoid.JumpPower ~= jumpPowerValue then
+                humanoid.JumpPower = jumpPowerValue
+            end
+        end)
+    else
+        humanoid.JumpPower = originalJumpPower
+    end
+end
+
+local function updateCameraMaxZoomDistance()
+    if cameraZoomEnabled then
+        player.CameraMaxZoomDistance = cameraZoomValue
+    else
+        player.CameraMaxZoomDistance = 20
+    end
 end
 
 local function collectConfig()
@@ -138,24 +501,16 @@ local function collectConfig()
         cameraZoomEnabled = cameraZoomEnabled,
         cameraZoomValue = cameraZoomValue,
         hitboxEnabled = hitboxEnabled,
-        hitboxX = hitboxX,
-        hitboxY = hitboxY,
-        hitboxZ = hitboxZ,
+        hitboxX = hitboxX, hitboxY = hitboxY, hitboxZ = hitboxZ,
         hitboxTransparency = hitboxTransparency,
         tackleHitboxEnabled = tackleHitboxEnabled,
-        tackleHitboxX = tackleHitboxX,
-        tackleHitboxY = tackleHitboxY,
-        tackleHitboxZ = tackleHitboxZ,
+        tackleHitboxX = tackleHitboxX, tackleHitboxY = tackleHitboxY, tackleHitboxZ = tackleHitboxZ,
         tackleHitboxTransparency = tackleHitboxTransparency,
         homeGoalHitboxEnabled = homeGoalHitboxEnabled,
-        homeGoalHitboxX = homeGoalHitboxX,
-        homeGoalHitboxY = homeGoalHitboxY,
-        homeGoalHitboxZ = homeGoalHitboxZ,
+        homeGoalHitboxX = homeGoalHitboxX, homeGoalHitboxY = homeGoalHitboxY, homeGoalHitboxZ = homeGoalHitboxZ,
         homeGoalTransparency = homeGoalTransparency,
         awayGoalHitboxEnabled = awayGoalHitboxEnabled,
-        awayGoalHitboxX = awayGoalHitboxX,
-        awayGoalHitboxY = awayGoalHitboxY,
-        awayGoalHitboxZ = awayGoalHitboxZ,
+        awayGoalHitboxX = awayGoalHitboxX, awayGoalHitboxY = awayGoalHitboxY, awayGoalHitboxZ = awayGoalHitboxZ,
         awayGoalTransparency = awayGoalTransparency,
         dribbleEnabled = dribbleEnabled,
         selectedDribble = selectedDribble,
@@ -166,13 +521,13 @@ local function collectConfig()
         notificationsDisabled = notificationsDisabled,
         currentThemeName = currentThemeName,
         currentCustomColor = currentCustomColor,
+        windowWidth = currentW,
+        windowHeight = currentH,
     }
 end
 
 local function applyConfig(cfg)
-    if type(cfg) ~= "table" then
-        return
-    end
+    if type(cfg) ~= "table" then return end
 
     if cfg.ballTPEnabled ~= nil then ballTPEnabled = cfg.ballTPEnabled end
     if cfg.ballTPKeybind then
@@ -242,13 +597,13 @@ local function applyConfig(cfg)
         applyNotificationBlock()
     end
 
-    if cfg.currentThemeName ~= nil then
-        currentThemeName = cfg.currentThemeName
-    end
-    if cfg.currentCustomColor ~= nil then
-        currentCustomColor = cfg.currentCustomColor
-    end
+    if cfg.currentThemeName ~= nil then currentThemeName = cfg.currentThemeName end
+    if cfg.currentCustomColor ~= nil then currentCustomColor = cfg.currentCustomColor end
     applyTheme(currentThemeName, currentCustomColor)
+
+    if cfg.windowWidth and cfg.windowHeight then
+        applyWindowSize(cfg.windowWidth, cfg.windowHeight)
+    end
 end
 
 local function saveConfigSlot(slot, name)
@@ -258,14 +613,13 @@ local function saveConfigSlot(slot, name)
         savedAt = os.date("%Y-%m-%d %H:%M:%S"),
         settings = collectConfig()
     }
-    local ok, encoded = pcall(function()
-        return game:GetService("HttpService"):JSONEncode(data)
-    end)
+    local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
     if not ok then return false, "JSON encoding failed" end
     local writeOk, writeErr = pcall(function()
         writefile(getConfigPath(slot), encoded)
     end)
     if not writeOk then return false, "File write failed: " .. tostring(writeErr) end
+    slotNames[slot] = data.name
     return true, "Saved: " .. data.name
 end
 
@@ -277,13 +631,12 @@ local function loadConfigSlot(slot)
     end
     local ok, content = pcall(function() return readfile(path) end)
     if not ok then return false, "File read failed" end
-    local decodeOk, data = pcall(function()
-        return game:GetService("HttpService"):JSONDecode(content)
-    end)
+    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
     if not decodeOk or type(data) ~= "table" then
         return false, "Corrupted config file"
     end
     applyConfig(data.settings or data)
+    if data.name then slotNames[slot] = data.name end
     return true, "Loaded: " .. tostring(data.name or ("Slot " .. slot))
 end
 
@@ -295,6 +648,7 @@ local function deleteConfigSlot(slot)
     end
     local ok, err = pcall(function() delfile(path) end)
     if not ok then return false, "Delete failed: " .. tostring(err) end
+    slotNames[slot] = "Slot " .. tostring(slot)
     return true, "Deleted slot " .. tostring(slot)
 end
 
@@ -304,84 +658,22 @@ local function getConfigSlotInfo(slot)
     if not isfile or not isfile(path) then return nil end
     local ok, content = pcall(function() return readfile(path) end)
     if not ok then return nil end
-    local decodeOk, data = pcall(function()
-        return game:GetService("HttpService"):JSONDecode(content)
-    end)
+    local decodeOk, data = pcall(function() return HttpService:JSONDecode(content) end)
     if not decodeOk or type(data) ~= "table" then return nil end
     return data
 end
 
--- ============================================================
--- SETTINGS VARIABLES
--- ============================================================
-local walkSpeedEnabled = false
-local walkSpeedValue = 16
-local originalWalkSpeed = nil
-local speedConnection
-
-local jumpPowerEnabled = false
-local jumpPowerValue = 50
-local originalJumpPower = nil
-local jumpConnection
-
-local hitboxEnabled = false
-local hitboxX = 4.521
-local hitboxY = 5.73
-local hitboxZ = 2.398
-local hitboxTransparency = 1
-
-local tackleHitboxEnabled = false
-local tackleHitboxX = 2.57
-local tackleHitboxY = 5.73
-local tackleHitboxZ = 2.064
-local tackleHitboxTransparency = 1
-
-local homeGoalHitboxEnabled = false
-local awayGoalHitboxEnabled = false
-
-local homeGoalHitboxX = 31.327
-local homeGoalHitboxY = 11.278
-local homeGoalHitboxZ = 8.289
-
-local awayGoalHitboxX = 31.327
-local awayGoalHitboxY = 11.278
-local awayGoalHitboxZ = 8.289
-
-local originalHomeGoalHitboxSize = nil
-local originalAwayGoalHitboxSize = nil
-
-local homeGoalTransparency = 1
-local awayGoalTransparency = 1
-
-local originalHomeGoalTransparency = nil
-local originalAwayGoalTransparency = nil
-
-local ballTrajectoryEnabled = false
-
-local trajectoryBall = nil
-local trajectoryStateConnection = nil
-local lastVelocity = Vector3.zero
-local predicting = false
-
-local trajectoryFolder = Instance.new("Folder")
-trajectoryFolder.Name = "TrajectoryLine"
-trajectoryFolder.Parent = workspace
-
-local KICK_THRESHOLD = 8
-local SAMPLE_DELAY = 0.05
-local SIM_STEP = 0.05
-local SIM_DURATION = 1
-local LINE_LIFETIME = 2
-local LINE_THICKNESS = 0.15
-
-local originalHitboxSize = nil
-local originalHitboxTransparency = nil
-
-local originalTackleHitboxSize = nil
-local originalTackleHitboxTransparency = nil
+local function loadSlotNames()
+    for i = 1, 3 do
+        local info = getConfigSlotInfo(i)
+        if info and info.name then
+            slotNames[i] = info.name
+        end
+    end
+end
 
 -- ============================================================
--- BALL TRAJECTORY SYSTEM
+-- BALL TRAJECTORY + TP
 -- ============================================================
 local function findTrajectoryFootball()
     local function isFootball(obj)
@@ -391,12 +683,6 @@ local function findTrajectoryFootball()
         if isFootball(obj) then return obj end
     end
     return nil
-end
-
-local function clearTrajectoryLine()
-    for _, child in ipairs(trajectoryFolder:GetChildren()) do
-        child:Destroy()
-    end
 end
 
 local function addTrajectorySegment(pointA, pointB)
@@ -465,128 +751,6 @@ local function connectTrajectoryBall(ball)
         end)
 end
 
--- ============================================================
--- BALL TP / COSMETICS
--- ============================================================
-local ballTPEnabled = false
-local ballTPKeybind = Enum.KeyCode.LeftControl
-
-local selectedDribble = "Float"
-local dribbleEnabled = false
-
-local function updateDribble()
-    if dribbleEnabled then
-        player:SetAttribute("EquippedDribble", selectedDribble)
-        print("Equipped Dribble:", selectedDribble)
-    else
-        player:SetAttribute("EquippedDribble", "None")
-        print("Dribble reset")
-    end
-end
-
-local selectedSideDribble = "Flair Spin"
-local sideDribbleEnabled = false
-
-local function updateSideDribble()
-    if sideDribbleEnabled then
-        player:SetAttribute("EquippedSideDribble", selectedSideDribble)
-        print("Equipped Side Dribble:", selectedSideDribble)
-    else
-        player:SetAttribute("EquippedSideDribble", "None")
-        print("Side Dribble reset")
-    end
-end
-
-local selectedBallTheme = "Snowball"
-local ballThemeEnabled = false
-
-local function updateBallTheme()
-    if ballThemeEnabled then
-        player:SetAttribute("EquippedBallTheme", selectedBallTheme)
-        print("Equipped Ball Theme:", selectedBallTheme)
-    else
-        player:SetAttribute("EquippedBallTheme", "None")
-        print("Ball Theme reset")
-    end
-end
-
--- ============================================================
--- UPDATE FUNCTIONS (with full reset on disable)
--- ============================================================
-local function updateHitbox()
-    local character = player.Character
-    if not character then return end
-    local hitbox = character:FindFirstChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if hitboxEnabled then
-            if not originalHitboxSize then originalHitboxSize = hitbox.Size end
-            if not originalHitboxTransparency then originalHitboxTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(hitboxX, hitboxY, hitboxZ)
-            hitbox.Transparency = hitboxTransparency
-        else
-            if originalHitboxSize then hitbox.Size = originalHitboxSize end
-            if originalHitboxTransparency then hitbox.Transparency = originalHitboxTransparency end
-        end
-    end
-end
-
-local function updateTackleHitbox()
-    local character = player.Character
-    if not character then return end
-    local tackleHitbox = character:FindFirstChild("TackleHitbox")
-    if tackleHitbox and tackleHitbox:IsA("BasePart") then
-        if tackleHitboxEnabled then
-            if not originalTackleHitboxSize then originalTackleHitboxSize = tackleHitbox.Size end
-            if not originalTackleHitboxTransparency then originalTackleHitboxTransparency = tackleHitbox.Transparency end
-            tackleHitbox.Size = Vector3.new(tackleHitboxX, tackleHitboxY, tackleHitboxZ)
-            tackleHitbox.Transparency = tackleHitboxTransparency
-        else
-            if originalTackleHitboxSize then tackleHitbox.Size = originalTackleHitboxSize end
-            if originalTackleHitboxTransparency then tackleHitbox.Transparency = originalTackleHitboxTransparency end
-        end
-    end
-end
-
-local function updateHomeGoalHitbox()
-    local hitbox = workspace
-        :WaitForChild("Stadium")
-        :WaitForChild("Teams")
-        :WaitForChild("Home")
-        :WaitForChild("Goal")
-        :WaitForChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if homeGoalHitboxEnabled then
-            if not originalHomeGoalHitboxSize then originalHomeGoalHitboxSize = hitbox.Size end
-            if not originalHomeGoalTransparency then originalHomeGoalTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(homeGoalHitboxX, homeGoalHitboxY, homeGoalHitboxZ)
-            hitbox.Transparency = homeGoalTransparency
-        else
-            if originalHomeGoalHitboxSize then hitbox.Size = originalHomeGoalHitboxSize end
-            if originalHomeGoalTransparency then hitbox.Transparency = originalHomeGoalTransparency end
-        end
-    end
-end
-
-local function updateAwayGoalHitbox()
-    local hitbox = workspace
-        :WaitForChild("Stadium")
-        :WaitForChild("Teams")
-        :WaitForChild("Away")
-        :WaitForChild("Goal")
-        :WaitForChild("Hitbox")
-    if hitbox and hitbox:IsA("BasePart") then
-        if awayGoalHitboxEnabled then
-            if not originalAwayGoalHitboxSize then originalAwayGoalHitboxSize = hitbox.Size end
-            if not originalAwayGoalTransparency then originalAwayGoalTransparency = hitbox.Transparency end
-            hitbox.Size = Vector3.new(awayGoalHitboxX, awayGoalHitboxY, awayGoalHitboxZ)
-            hitbox.Transparency = awayGoalTransparency
-        else
-            if originalAwayGoalHitboxSize then hitbox.Size = originalAwayGoalHitboxSize end
-            if originalAwayGoalTransparency then hitbox.Transparency = originalAwayGoalTransparency end
-        end
-    end
-end
-
 local function getFootball()
     local function isFootball(obj)
         return (obj:IsA("BasePart") or obj:IsA("Model"))
@@ -639,66 +803,6 @@ local function teleportFootball()
     end
 end
 
-local function updateWalkSpeed()
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChild("Humanoid")
-    if not humanoid then return end
-    if not originalWalkSpeed then originalWalkSpeed = humanoid.WalkSpeed end
-    if speedConnection then
-        speedConnection:Disconnect()
-        speedConnection = nil
-    end
-    if walkSpeedEnabled then
-        speedConnection = RunService.RenderStepped:Connect(function()
-            if humanoid.Parent then
-                if humanoid.WalkSpeed ~= walkSpeedValue then
-                    humanoid.WalkSpeed = walkSpeedValue
-                end
-            end
-        end)
-    else
-        humanoid.WalkSpeed = originalWalkSpeed
-    end
-end
-
-local function updateJumpPower()
-    local character = player.Character
-    if not character then return end
-    local humanoid = character:FindFirstChild("Humanoid")
-    if not humanoid then return end
-    if not originalJumpPower then originalJumpPower = humanoid.JumpPower end
-    if jumpConnection then
-        jumpConnection:Disconnect()
-        jumpConnection = nil
-    end
-    if jumpPowerEnabled then
-        jumpConnection = RunService.RenderStepped:Connect(function()
-            if humanoid.Parent then
-                if humanoid.JumpPower ~= jumpPowerValue then
-                    humanoid.JumpPower = jumpPowerValue
-                end
-            end
-        end)
-    else
-        humanoid.JumpPower = originalJumpPower
-    end
-end
-
-local cameraZoomEnabled = false
-local cameraZoomValue = 20
-
-local function updateCameraMaxZoomDistance()
-    if cameraZoomEnabled then
-        player.CameraMaxZoomDistance = cameraZoomValue
-    else
-        player.CameraMaxZoomDistance = 20
-    end
-end
-
--- ============================================================
--- RESPAWN SUPPORT
--- ============================================================
 player.CharacterAdded:Connect(function(character)
     originalHitboxSize = nil
     originalTackleHitboxSize = nil
@@ -718,8 +822,6 @@ end)
 -- ============================================================
 -- UI
 -- ============================================================
-
--- Misc Tab
 local MiscTab = Window:CreateTab("Misc", "list")
 local Section = MiscTab:CreateSection("Ball TP")
 
@@ -730,7 +832,7 @@ MiscTab:CreateToggle({
     Callback = function(Value) ballTPEnabled = Value end,
 })
 
-local BallTPKeybind = MiscTab:CreateKeybind({
+MiscTab:CreateKeybind({
     Name = "Ball TP Keybind",
     CurrentKeybind = "LeftControl",
     HoldToInteract = false,
@@ -772,10 +874,7 @@ MiscTab:CreateInput({
     Flag = "WalkspeedValue",
     Callback = function(Text)
         local value = tonumber(Text)
-        if value then
-            walkSpeedValue = value
-            updateWalkSpeed()
-        end
+        if value then walkSpeedValue = value; updateWalkSpeed() end
     end,
 })
 
@@ -799,10 +898,7 @@ MiscTab:CreateInput({
     Flag = "JumpPowerValue",
     Callback = function(Text)
         local value = tonumber(Text)
-        if value then
-            jumpPowerValue = value
-            updateJumpPower()
-        end
+        if value then jumpPowerValue = value; updateJumpPower() end
     end,
 })
 
@@ -826,279 +922,153 @@ MiscTab:CreateInput({
     Flag = "CameraMaxZoomValue",
     Callback = function(Text)
         local value = tonumber(Text)
-        if value and value >= 0 then
-            cameraZoomValue = value
-            updateCameraMaxZoomDistance()
-        end
+        if value and value >= 0 then cameraZoomValue = value; updateCameraMaxZoomDistance() end
     end,
 })
 
--- Hitbox Tab
 local HitboxTab = Window:CreateTab("Hitbox", "box")
 local HitboxSection = HitboxTab:CreateSection("Hitbox")
 
 HitboxTab:CreateToggle({
-   Name = "Hitbox",
-   CurrentValue = false,
-   Flag = "HitboxToggle",
-   Callback = function(Value)
-      hitboxEnabled = Value
-      updateHitbox()
-   end,
+   Name = "Hitbox", CurrentValue = false, Flag = "HitboxToggle",
+   Callback = function(Value) hitboxEnabled = Value; updateHitbox() end,
 })
 
 HitboxTab:CreateInput({
-   Name = "Hitbox (X)",
-   CurrentValue = tostring(hitboxX),
-   PlaceholderText = "4.521",
-   RemoveTextAfterFocusLost = false,
-   Flag = "HitboxX",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then hitboxX = value; updateHitbox() end
-   end,
+   Name = "Hitbox (X)", CurrentValue = tostring(hitboxX), PlaceholderText = "4.521",
+   RemoveTextAfterFocusLost = false, Flag = "HitboxX",
+   Callback = function(Text) local v = tonumber(Text); if v then hitboxX = v; updateHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "Hitbox (Y)",
-   CurrentValue = tostring(hitboxY),
-   PlaceholderText = "5.73",
-   RemoveTextAfterFocusLost = false,
-   Flag = "HitboxY",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then hitboxY = value; updateHitbox() end
-   end,
+   Name = "Hitbox (Y)", CurrentValue = tostring(hitboxY), PlaceholderText = "5.73",
+   RemoveTextAfterFocusLost = false, Flag = "HitboxY",
+   Callback = function(Text) local v = tonumber(Text); if v then hitboxY = v; updateHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "Hitbox (Z)",
-   CurrentValue = tostring(hitboxZ),
-   PlaceholderText = "2.398",
-   RemoveTextAfterFocusLost = false,
-   Flag = "HitboxZ",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then hitboxZ = value; updateHitbox() end
-   end,
+   Name = "Hitbox (Z)", CurrentValue = tostring(hitboxZ), PlaceholderText = "2.398",
+   RemoveTextAfterFocusLost = false, Flag = "HitboxZ",
+   Callback = function(Text) local v = tonumber(Text); if v then hitboxZ = v; updateHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "Hitbox Transparency",
-   CurrentValue = tostring(hitboxTransparency),
-   PlaceholderText = "1",
-   RemoveTextAfterFocusLost = false,
-   Flag = "HitboxTransparency",
+   Name = "Hitbox Transparency", CurrentValue = tostring(hitboxTransparency), PlaceholderText = "1",
+   RemoveTextAfterFocusLost = false, Flag = "HitboxTransparency",
    Callback = function(Text)
-      local value = tonumber(Text)
-      if value and value >= 0 and value <= 1 then
-         hitboxTransparency = value
-         updateHitbox()
-      end
+      local v = tonumber(Text)
+      if v and v >= 0 and v <= 1 then hitboxTransparency = v; updateHitbox() end
    end,
 })
 
 local TackleSection = HitboxTab:CreateSection("TackleHitbox")
 
 HitboxTab:CreateToggle({
-   Name = "TackleHitbox",
-   CurrentValue = false,
-   Flag = "TackleHitboxToggle",
-   Callback = function(Value)
-      tackleHitboxEnabled = Value
-      updateTackleHitbox()
-   end,
+   Name = "TackleHitbox", CurrentValue = false, Flag = "TackleHitboxToggle",
+   Callback = function(Value) tackleHitboxEnabled = Value; updateTackleHitbox() end,
 })
 
 HitboxTab:CreateInput({
-   Name = "TackleHitbox (X)",
-   CurrentValue = tostring(tackleHitboxX),
-   PlaceholderText = "2.57",
-   RemoveTextAfterFocusLost = false,
-   Flag = "TackleHitboxX",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then tackleHitboxX = value; updateTackleHitbox() end
-   end,
+   Name = "TackleHitbox (X)", CurrentValue = tostring(tackleHitboxX), PlaceholderText = "2.57",
+   RemoveTextAfterFocusLost = false, Flag = "TackleHitboxX",
+   Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxX = v; updateTackleHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "TackleHitbox (Y)",
-   CurrentValue = tostring(tackleHitboxY),
-   PlaceholderText = "5.73",
-   RemoveTextAfterFocusLost = false,
-   Flag = "TackleHitboxY",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then tackleHitboxY = value; updateTackleHitbox() end
-   end,
+   Name = "TackleHitbox (Y)", CurrentValue = tostring(tackleHitboxY), PlaceholderText = "5.73",
+   RemoveTextAfterFocusLost = false, Flag = "TackleHitboxY",
+   Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxY = v; updateTackleHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "TackleHitbox (Z)",
-   CurrentValue = tostring(tackleHitboxZ),
-   PlaceholderText = "2.064",
-   RemoveTextAfterFocusLost = false,
-   Flag = "TackleHitboxZ",
-   Callback = function(Text)
-      local value = tonumber(Text)
-      if value then tackleHitboxZ = value; updateTackleHitbox() end
-   end,
+   Name = "TackleHitbox (Z)", CurrentValue = tostring(tackleHitboxZ), PlaceholderText = "2.064",
+   RemoveTextAfterFocusLost = false, Flag = "TackleHitboxZ",
+   Callback = function(Text) local v = tonumber(Text); if v then tackleHitboxZ = v; updateTackleHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-   Name = "TackleHitbox Transparency",
-   CurrentValue = tostring(tackleHitboxTransparency),
-   PlaceholderText = "1",
-   RemoveTextAfterFocusLost = false,
-   Flag = "TackleHitboxTransparency",
+   Name = "TackleHitbox Transparency", CurrentValue = tostring(tackleHitboxTransparency), PlaceholderText = "1",
+   RemoveTextAfterFocusLost = false, Flag = "TackleHitboxTransparency",
    Callback = function(Text)
-      local value = tonumber(Text)
-      if value and value >= 0 and value <= 1 then
-         tackleHitboxTransparency = value
-         updateTackleHitbox()
-      end
+      local v = tonumber(Text)
+      if v and v >= 0 and v <= 1 then tackleHitboxTransparency = v; updateTackleHitbox() end
    end,
 })
 
 local HomeGoalSection = HitboxTab:CreateSection("Home Goal Hitbox")
 
 HitboxTab:CreateToggle({
-    Name = "Home Goal Hitbox",
-    CurrentValue = false,
-    Flag = "HomeGoalHitboxToggle",
-    Callback = function(Value)
-        homeGoalHitboxEnabled = Value
-        updateHomeGoalHitbox()
-    end,
+    Name = "Home Goal Hitbox", CurrentValue = false, Flag = "HomeGoalHitboxToggle",
+    Callback = function(Value) homeGoalHitboxEnabled = Value; updateHomeGoalHitbox() end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Home Goal Hitbox (X)",
-    CurrentValue = tostring(homeGoalHitboxX),
-    PlaceholderText = "31.327",
-    RemoveTextAfterFocusLost = false,
-    Flag = "HomeGoalHitboxX",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then homeGoalHitboxX = value; updateHomeGoalHitbox() end
-    end,
+    Name = "Home Goal Hitbox (X)", CurrentValue = tostring(homeGoalHitboxX), PlaceholderText = "31.327",
+    RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxX",
+    Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxX = v; updateHomeGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Home Goal Hitbox (Y)",
-    CurrentValue = tostring(homeGoalHitboxY),
-    PlaceholderText = "11.278",
-    RemoveTextAfterFocusLost = false,
-    Flag = "HomeGoalHitboxY",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then homeGoalHitboxY = value; updateHomeGoalHitbox() end
-    end,
+    Name = "Home Goal Hitbox (Y)", CurrentValue = tostring(homeGoalHitboxY), PlaceholderText = "11.278",
+    RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxY",
+    Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxY = v; updateHomeGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Home Goal Hitbox (Z)",
-    CurrentValue = tostring(homeGoalHitboxZ),
-    PlaceholderText = "8.289",
-    RemoveTextAfterFocusLost = false,
-    Flag = "HomeGoalHitboxZ",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then homeGoalHitboxZ = value; updateHomeGoalHitbox() end
-    end,
+    Name = "Home Goal Hitbox (Z)", CurrentValue = tostring(homeGoalHitboxZ), PlaceholderText = "8.289",
+    RemoveTextAfterFocusLost = false, Flag = "HomeGoalHitboxZ",
+    Callback = function(Text) local v = tonumber(Text); if v then homeGoalHitboxZ = v; updateHomeGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Home Goal Transparency",
-    CurrentValue = tostring(homeGoalTransparency),
-    PlaceholderText = "1",
-    RemoveTextAfterFocusLost = false,
-    Flag = "HomeGoalTransparency",
+    Name = "Home Goal Transparency", CurrentValue = tostring(homeGoalTransparency), PlaceholderText = "1",
+    RemoveTextAfterFocusLost = false, Flag = "HomeGoalTransparency",
     Callback = function(Text)
-        local value = tonumber(Text)
-        if value and value >= 0 and value <= 1 then
-            homeGoalTransparency = value
-            updateHomeGoalHitbox()
-        end
+        local v = tonumber(Text)
+        if v and v >= 0 and v <= 1 then homeGoalTransparency = v; updateHomeGoalHitbox() end
     end,
 })
 
 local AwayGoalSection = HitboxTab:CreateSection("Away Goal Hitbox")
 
 HitboxTab:CreateToggle({
-    Name = "Away Goal Hitbox",
-    CurrentValue = false,
-    Flag = "AwayGoalHitboxToggle",
-    Callback = function(Value)
-        awayGoalHitboxEnabled = Value
-        updateAwayGoalHitbox()
-    end,
+    Name = "Away Goal Hitbox", CurrentValue = false, Flag = "AwayGoalHitboxToggle",
+    Callback = function(Value) awayGoalHitboxEnabled = Value; updateAwayGoalHitbox() end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Away Goal Hitbox (X)",
-    CurrentValue = tostring(awayGoalHitboxX),
-    PlaceholderText = "31.327",
-    RemoveTextAfterFocusLost = false,
-    Flag = "AwayGoalHitboxX",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then awayGoalHitboxX = value; updateAwayGoalHitbox() end
-    end,
+    Name = "Away Goal Hitbox (X)", CurrentValue = tostring(awayGoalHitboxX), PlaceholderText = "31.327",
+    RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxX",
+    Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxX = v; updateAwayGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Away Goal Hitbox (Y)",
-    CurrentValue = tostring(awayGoalHitboxY),
-    PlaceholderText = "11.278",
-    RemoveTextAfterFocusLost = false,
-    Flag = "AwayGoalHitboxY",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then awayGoalHitboxY = value; updateAwayGoalHitbox() end
-    end,
+    Name = "Away Goal Hitbox (Y)", CurrentValue = tostring(awayGoalHitboxY), PlaceholderText = "11.278",
+    RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxY",
+    Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxY = v; updateAwayGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Away Goal Hitbox (Z)",
-    CurrentValue = tostring(awayGoalHitboxZ),
-    PlaceholderText = "8.289",
-    RemoveTextAfterFocusLost = false,
-    Flag = "AwayGoalHitboxZ",
-    Callback = function(Text)
-        local value = tonumber(Text)
-        if value then awayGoalHitboxZ = value; updateAwayGoalHitbox() end
-    end,
+    Name = "Away Goal Hitbox (Z)", CurrentValue = tostring(awayGoalHitboxZ), PlaceholderText = "8.289",
+    RemoveTextAfterFocusLost = false, Flag = "AwayGoalHitboxZ",
+    Callback = function(Text) local v = tonumber(Text); if v then awayGoalHitboxZ = v; updateAwayGoalHitbox() end end,
 })
 
 HitboxTab:CreateInput({
-    Name = "Away Goal Transparency",
-    CurrentValue = tostring(awayGoalTransparency),
-    PlaceholderText = "1",
-    RemoveTextAfterFocusLost = false,
-    Flag = "AwayGoalTransparency",
+    Name = "Away Goal Transparency", CurrentValue = tostring(awayGoalTransparency), PlaceholderText = "1",
+    RemoveTextAfterFocusLost = false, Flag = "AwayGoalTransparency",
     Callback = function(Text)
-        local value = tonumber(Text)
-        if value and value >= 0 and value <= 1 then
-            awayGoalTransparency = value
-            updateAwayGoalHitbox()
-        end
+        local v = tonumber(Text)
+        if v and v >= 0 and v <= 1 then awayGoalTransparency = v; updateAwayGoalHitbox() end
     end,
 })
 
--- Cosmetics Tab
 local CosmeticsTab = Window:CreateTab("Cosmetics", "palette")
 local DribblesSection = CosmeticsTab:CreateSection("Dribbles")
 
 CosmeticsTab:CreateToggle({
-    Name = "Enable Dribbles",
-    CurrentValue = false,
-    Flag = "DribblesToggle",
-    Callback = function(Value)
-        dribbleEnabled = Value
-        updateDribble()
-    end,
+    Name = "Enable Dribbles", CurrentValue = false, Flag = "DribblesToggle",
+    Callback = function(Value) dribbleEnabled = Value; updateDribble() end,
 })
 
 CosmeticsTab:CreateDropdown({
@@ -1110,25 +1080,15 @@ CosmeticsTab:CreateDropdown({
         "Sleigh Dribble", "Glitch Step", "Rainbow Snowboard Carve",
         "Snowboard Carve", "Sombrero Flick", "Tornado Spin", "None"
     },
-    CurrentOption = {"Float"},
-    MultipleOptions = false,
-    Flag = "DribbleDropdown",
-    Callback = function(Options)
-        selectedDribble = Options[1]
-        updateDribble()
-    end,
+    CurrentOption = {"Float"}, MultipleOptions = false, Flag = "DribbleDropdown",
+    Callback = function(Options) selectedDribble = Options[1]; updateDribble() end,
 })
 
 local SideDribblesSection = CosmeticsTab:CreateSection("Side Dribbles")
 
 CosmeticsTab:CreateToggle({
-    Name = "Enable Side Dribbles",
-    CurrentValue = false,
-    Flag = "SideDribblesToggle",
-    Callback = function(Value)
-        sideDribbleEnabled = Value
-        updateSideDribble()
-    end,
+    Name = "Enable Side Dribbles", CurrentValue = false, Flag = "SideDribblesToggle",
+    Callback = function(Value) sideDribbleEnabled = Value; updateSideDribble() end,
 })
 
 CosmeticsTab:CreateDropdown({
@@ -1139,25 +1099,15 @@ CosmeticsTab:CreateDropdown({
         "Ball Roll", "Stepover Out In", "Stepover In Out", "Elastico",
         "Roulette", "None"
     },
-    CurrentOption = {"Flair Spin"},
-    MultipleOptions = false,
-    Flag = "SideDribbleDropdown",
-    Callback = function(Options)
-        selectedSideDribble = Options[1]
-        updateSideDribble()
-    end,
+    CurrentOption = {"Flair Spin"}, MultipleOptions = false, Flag = "SideDribbleDropdown",
+    Callback = function(Options) selectedSideDribble = Options[1]; updateSideDribble() end,
 })
 
 local BallThemesSection = CosmeticsTab:CreateSection("Ball Themes")
 
 CosmeticsTab:CreateToggle({
-    Name = "Enable Ball Theme",
-    CurrentValue = false,
-    Flag = "BallThemeToggle",
-    Callback = function(Value)
-        ballThemeEnabled = Value
-        updateBallTheme()
-    end,
+    Name = "Enable Ball Theme", CurrentValue = false, Flag = "BallThemeToggle",
+    Callback = function(Value) ballThemeEnabled = Value; updateBallTheme() end,
 })
 
 CosmeticsTab:CreateDropdown({
@@ -1176,30 +1126,16 @@ CosmeticsTab:CreateDropdown({
         "Money Bag Football", "Sunset Palms Ball", "Valor Ball", "Snowman Ball",
         "Snowflake Football", "Cube"
     },
-    CurrentOption = {"Snowball"},
-    MultipleOptions = false,
-    Flag = "BallThemeDropdown",
-    Callback = function(Options)
-        selectedBallTheme = Options[1]
-        updateBallTheme()
-    end,
+    CurrentOption = {"Snowball"}, MultipleOptions = false, Flag = "BallThemeDropdown",
+    Callback = function(Options) selectedBallTheme = Options[1]; updateBallTheme() end,
 })
 
--- ============================================================
--- SETTINGS TAB (Notifications + Color)
--- ============================================================
 local SettingsTab = Window:CreateTab("Settings", "settings")
-
 local NotificationsSection = SettingsTab:CreateSection("Notifications")
 
 SettingsTab:CreateToggle({
-    Name = "Disable All Notifications",
-    CurrentValue = false,
-    Flag = "DisableAllNotifications",
-    Callback = function(Value)
-        notificationsDisabled = Value
-        applyNotificationBlock()
-    end,
+    Name = "Disable All Notifications", CurrentValue = false, Flag = "DisableAllNotifications",
+    Callback = function(Value) notificationsDisabled = Value; applyNotificationBlock() end,
 })
 
 local AppearanceSection = SettingsTab:CreateSection("Appearance")
@@ -1211,9 +1147,7 @@ SettingsTab:CreateDropdown({
         "Rose", "Midnight", "Forest", "Gold", "Ice",
         "Monochrome", "Lavender", "Neon", "Dark"
     },
-    CurrentOption = {"Amethyst"},
-    MultipleOptions = false,
-    Flag = "ThemeDropdown",
+    CurrentOption = {"Amethyst"}, MultipleOptions = false, Flag = "ThemeDropdown",
     Callback = function(Options)
         currentThemeName = Options[1]
         currentCustomColor = ""
@@ -1222,11 +1156,8 @@ SettingsTab:CreateDropdown({
 })
 
 SettingsTab:CreateInput({
-    Name = "Custom Color (HEX)",
-    CurrentValue = "",
-    PlaceholderText = "#8A2BE2",
-    RemoveTextAfterFocusLost = false,
-    Flag = "CustomColorHex",
+    Name = "Custom Color (HEX)", CurrentValue = "", PlaceholderText = "#8A2BE2",
+    RemoveTextAfterFocusLost = false, Flag = "CustomColorHex",
     Callback = function(Text)
         if Text and Text ~= "" then
             currentCustomColor = Text
@@ -1235,47 +1166,49 @@ SettingsTab:CreateInput({
     end,
 })
 
-local Section = SettingsTab:CreateSection("Settings")
+local WindowSection = SettingsTab:CreateSection("Window Size")
 
--- ============================================================
--- CONFIG TAB (3 slots)
--- ============================================================
+SettingsTab:CreateInput({
+    Name = "Window Width (min 480)", CurrentValue = tostring(currentW), PlaceholderText = "600",
+    RemoveTextAfterFocusLost = false, Flag = "WindowWidth",
+    Callback = function(Text) local v = tonumber(Text); if v then applyWindowSize(v, currentH) end end,
+})
+
+SettingsTab:CreateInput({
+    Name = "Window Height (min 320)", CurrentValue = tostring(currentH), PlaceholderText = "420",
+    RemoveTextAfterFocusLost = false, Flag = "WindowHeight",
+    Callback = function(Text) local v = tonumber(Text); if v then applyWindowSize(currentW, v) end end,
+})
+
 local ConfigTab = Window:CreateTab("Config", "save")
 local ConfigSection = ConfigTab:CreateSection("Configuration Saving")
 
-local selectedSlot = 1
+loadSlotNames()
 
 ConfigTab:CreateDropdown({
     Name = "Config Slot",
-    Options = {"1", "2", "3"},
-    CurrentOption = {"1"},
-    MultipleOptions = false,
-    Flag = "ConfigSlotDropdown",
+    Options = { slotNames[1], slotNames[2], slotNames[3] },
+    CurrentOption = { slotNames[1] },
+    MultipleOptions = false, Flag = "ConfigSlotDropdown",
     Callback = function(Options)
-        selectedSlot = tonumber(Options[1]) or 1
+        local chosen = Options[1]
+        for i, n in ipairs(slotNames) do
+            if n == chosen then selectedSlot = i; break end
+        end
     end,
 })
 
-local configName = "My Config"
-
 ConfigTab:CreateInput({
-    Name = "Config Name",
-    CurrentValue = configName,
-    PlaceholderText = "My Config",
-    RemoveTextAfterFocusLost = false,
-    Flag = "ConfigNameInput",
-    Callback = function(Text)
-        if Text and Text ~= "" then configName = Text end
-    end,
+    Name = "Config Name", CurrentValue = configName, PlaceholderText = "My Config",
+    RemoveTextAfterFocusLost = false, Flag = "ConfigNameInput",
+    Callback = function(Text) if Text and Text ~= "" then configName = Text end end,
 })
 
 ConfigTab:CreateButton({
     Name = "Save Config to Slot",
     Callback = function()
         local ok, msg = saveConfigSlot(selectedSlot, configName)
-        if not notificationsDisabled then
-            Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3})
-        end
+        if not notificationsDisabled then Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3}) end
         print("[KSG HUB Config] " .. tostring(msg))
     end,
 })
@@ -1284,9 +1217,7 @@ ConfigTab:CreateButton({
     Name = "Load Config from Slot",
     Callback = function()
         local ok, msg = loadConfigSlot(selectedSlot)
-        if not notificationsDisabled then
-            Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3})
-        end
+        if not notificationsDisabled then Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3}) end
         print("[KSG HUB Config] " .. tostring(msg))
     end,
 })
@@ -1295,9 +1226,7 @@ ConfigTab:CreateButton({
     Name = "Delete Config from Slot",
     Callback = function()
         local ok, msg = deleteConfigSlot(selectedSlot)
-        if not notificationsDisabled then
-            Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3})
-        end
+        if not notificationsDisabled then Rayfield:Notify({Title = "KSG HUB", Content = msg, Duration = 3}) end
         print("[KSG HUB Config] " .. tostring(msg))
     end,
 })
@@ -1308,19 +1237,15 @@ ConfigTab:CreateButton({
         local info = getConfigSlotInfo(selectedSlot)
         local msg
         if info then
-            msg = "Slot " .. selectedSlot .. ": " .. tostring(info.name)
-                .. " | saved: " .. tostring(info.savedAt)
+            msg = "Slot " .. selectedSlot .. ": " .. tostring(info.name) .. " | saved: " .. tostring(info.savedAt)
         else
             msg = "Slot " .. selectedSlot .. " is empty"
         end
-        if not notificationsDisabled then
-            Rayfield:Notify({Title = "KSG HUB - Info", Content = msg, Duration = 4})
-        end
+        if not notificationsDisabled then Rayfield:Notify({Title = "KSG HUB - Info", Content = msg, Duration = 4}) end
         print("[KSG HUB Config] " .. tostring(msg))
     end,
 })
 
--- About Tab
 local AboutTab = Window:CreateTab("About", "info")
 local Section = AboutTab:CreateSection("About")
 
@@ -1328,6 +1253,23 @@ AboutTab:CreateParagraph({
     Title = "About",
     Content = "Developed by LazixRobloxx & Ksg.\n\nBuilt for Roblox sports games.\nRefined through experience.\nMade to stand above the rest.\n\nKSG HUB #1."
 })
+
+-- ============================================================
+-- POST-UI
+-- ============================================================
+task.defer(function()
+    task.wait(0.5)
+    stripButtonPlaceholders()
+    attachResizeHandle()
+    applyTheme(currentThemeName, currentCustomColor)
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(2)
+        stripButtonPlaceholders()
+    end
+end)
 
 -- ============================================================
 -- HEARTBEAT
@@ -1341,9 +1283,7 @@ RunService.Heartbeat:Connect(function()
     if ballTrajectoryEnabled then
         if not trajectoryBall or not trajectoryBall.Parent then
             local foundBall = findTrajectoryFootball()
-            if foundBall then
-                connectTrajectoryBall(foundBall)
-            end
+            if foundBall then connectTrajectoryBall(foundBall) end
         else
             if trajectoryBall:GetAttribute("State") ~= "Possessed" then
                 local currentVelocity = trajectoryBall.AssemblyLinearVelocity
