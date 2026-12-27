@@ -6,7 +6,7 @@ local Window = Rayfield:CreateWindow({
    LoadingTitle = nil,
    LoadingSubtitle = nil,
    ShowText = "Rafa",
-   Theme = "Dark",
+   Theme = "Gray",
    ToggleUIKeybind = "K",
    DisableRayfieldPrompts = true,
    DisableBuildWarnings = true,
@@ -62,44 +62,97 @@ local function applyNotificationBlock()
 end
 
 -- ============================================================
--- THEME / COLOR SYSTEM (mapowanie na prawdziwe motywy Rayfielda)
+-- THEME / COLOR SYSTEM
 -- ============================================================
 local currentThemeName = "Gray"
 local currentCustomColor = ""
 
-local RAYFIELD_THEME_MAP = {
-    Gray       = "Dark",
-    Amethyst   = "Amethyst",
-    Ocean      = "Ocean",
-    Emerald    = "Green",
-    Crimson    = "Crimson",
-    Sunset     = "Orange",
-    Rose       = "Pink",
-    Midnight   = "Midnight",
-    Forest     = "Green",
-    Gold       = "Yellow",
-    Ice        = "Cyan",
-    Monochrome = "Monochrome",
-    Lavender   = "Violet",
-    Neon       = "Cyan",
-    Dark       = "Dark",
+local THEMES = {
+    Gray       = { bg = Color3.fromRGB(26, 27, 34), panel = Color3.fromRGB(36, 37, 46), button = Color3.fromRGB(48, 49, 60), accent = Color3.fromRGB(120, 122, 135), text = Color3.fromRGB(235, 235, 240) },
+    Amethyst   = { bg = Color3.fromRGB(24, 18, 44), panel = Color3.fromRGB(36, 28, 62), button = Color3.fromRGB(52, 40, 86), accent = Color3.fromRGB(138, 43, 226), text = Color3.fromRGB(240, 235, 255) },
+    Ocean      = { bg = Color3.fromRGB(14, 24, 40), panel = Color3.fromRGB(22, 36, 58), button = Color3.fromRGB(32, 52, 82), accent = Color3.fromRGB(0, 119, 255), text = Color3.fromRGB(230, 240, 255) },
+    Emerald    = { bg = Color3.fromRGB(12, 28, 22), panel = Color3.fromRGB(20, 42, 34), button = Color3.fromRGB(30, 60, 48), accent = Color3.fromRGB(0, 180, 120), text = Color3.fromRGB(225, 250, 240) },
+    Crimson    = { bg = Color3.fromRGB(32, 14, 18), panel = Color3.fromRGB(48, 22, 28), button = Color3.fromRGB(68, 30, 38), accent = Color3.fromRGB(220, 40, 60), text = Color3.fromRGB(255, 230, 235) },
+    Sunset     = { bg = Color3.fromRGB(48, 20, 8), panel = Color3.fromRGB(70, 32, 14), button = Color3.fromRGB(96, 44, 20), accent = Color3.fromRGB(255, 90, 20), text = Color3.fromRGB(255, 235, 220) },
+    Rose       = { bg = Color3.fromRGB(36, 14, 24), panel = Color3.fromRGB(54, 22, 36), button = Color3.fromRGB(76, 30, 50), accent = Color3.fromRGB(255, 80, 140), text = Color3.fromRGB(255, 230, 240) },
+    Midnight   = { bg = Color3.fromRGB(10, 10, 22), panel = Color3.fromRGB(18, 18, 36), button = Color3.fromRGB(28, 28, 52), accent = Color3.fromRGB(60, 60, 120), text = Color3.fromRGB(225, 225, 245) },
+    Forest     = { bg = Color3.fromRGB(12, 24, 14), panel = Color3.fromRGB(20, 36, 24), button = Color3.fromRGB(30, 52, 36), accent = Color3.fromRGB(40, 140, 60), text = Color3.fromRGB(225, 245, 230) },
+    Gold       = { bg = Color3.fromRGB(34, 30, 10), panel = Color3.fromRGB(50, 44, 16), button = Color3.fromRGB(70, 60, 24), accent = Color3.fromRGB(255, 200, 40), text = Color3.fromRGB(255, 250, 225) },
+    Ice        = { bg = Color3.fromRGB(12, 24, 32), panel = Color3.fromRGB(20, 38, 50), button = Color3.fromRGB(30, 54, 70), accent = Color3.fromRGB(120, 220, 255), text = Color3.fromRGB(230, 250, 255) },
+    Monochrome = { bg = Color3.fromRGB(20, 20, 20), panel = Color3.fromRGB(32, 32, 32), button = Color3.fromRGB(44, 44, 44), accent = Color3.fromRGB(160, 160, 160), text = Color3.fromRGB(235, 235, 235) },
+    Lavender   = { bg = Color3.fromRGB(38, 34, 58), panel = Color3.fromRGB(52, 46, 78), button = Color3.fromRGB(70, 62, 104), accent = Color3.fromRGB(200, 160, 255), text = Color3.fromRGB(245, 240, 255) },
+    Neon       = { bg = Color3.fromRGB(8, 20, 16), panel = Color3.fromRGB(14, 32, 26), button = Color3.fromRGB(22, 48, 40), accent = Color3.fromRGB(0, 255, 180), text = Color3.fromRGB(220, 255, 245) },
+    Dark       = { bg = Color3.fromRGB(8, 8, 8), panel = Color3.fromRGB(18, 18, 18), button = Color3.fromRGB(28, 28, 28), accent = Color3.fromRGB(70, 70, 70), text = Color3.fromRGB(220, 220, 220) },
 }
 
-local function applyTheme(themeName, customHex)
-    -- 1) mapowanie nazwy na motyw Rayfielda
-    local rfTheme = RAYFIELD_THEME_MAP[themeName] or "Dark"
-    pcall(function() Rayfield:SetTheme(rfTheme) end)
+local function currentPalette()
+    local t = THEMES[currentThemeName] or THEMES.Gray
+    if currentCustomColor ~= "" then
+        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
+        if ok and c then
+            return {
+                bg = Color3.fromRGB(20, 20, 24),
+                panel = Color3.fromRGB(32, 32, 38),
+                button = Color3.fromRGB(44, 44, 52),
+                accent = c,
+                text = Color3.fromRGB(240, 240, 245)
+            }
+        end
+    end
+    return t
+end
 
-    -- 2) jeśli HEX, nadpisz akcent przez ModifyTheme
-    if customHex and customHex ~= "" then
-        local ok, color = pcall(function() return Color3.fromHex(customHex) end)
-        if ok and color then
+local function paintObject(obj, p)
+    if obj:IsA("Frame") then
+        local n = obj.Name:lower()
+        if n:find("main") or n:find("root") or n:find("container") then
+            pcall(function() obj.BackgroundColor3 = p.bg end)
+        elseif n:find("tab") or n:find("section") or n:find("element") or n:find("card") then
+            pcall(function() obj.BackgroundColor3 = p.panel end)
+        elseif n:find("button") or n:find("btn") or n:find("toggle") then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        end
+    elseif obj:IsA("TextButton") or obj:IsA("ImageButton") then
+        if obj.BackgroundTransparency < 1 then
+            pcall(function() obj.BackgroundColor3 = p.button end)
+        end
+        pcall(function() obj.TextColor3 = p.text end)
+        local isAccent = false
+        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+        if isAccent then pcall(function() obj.BackgroundColor3 = p.accent end) end
+    elseif obj:IsA("TextLabel") then
+        pcall(function() obj.TextColor3 = p.text end)
+        local isAccent = false
+        pcall(function() isAccent = obj:GetAttribute("RayfieldAccent") == true end)
+        if isAccent then pcall(function() obj.TextColor3 = p.accent end) end
+    elseif obj:IsA("TextBox") then
+        pcall(function()
+            obj.BackgroundColor3 = p.panel
+            obj.TextColor3 = p.text
+        end)
+    end
+end
+
+local function applyThemeToUI()
+    local p = currentPalette()
+    local containers = { CoreGui, player:WaitForChild("PlayerGui") }
+    for _, parent in ipairs(containers) do
+        for _, obj in ipairs(parent:GetDescendants()) do
+            paintObject(obj, p)
+        end
+    end
+    if currentThemeName and currentThemeName ~= "" then
+        pcall(function() Rayfield:SetTheme(currentThemeName) end)
+    end
+    if currentCustomColor ~= "" then
+        local ok, c = pcall(function() return Color3.fromHex(currentCustomColor) end)
+        if ok and c then
             pcall(function()
                 if Rayfield.ModifyTheme then
                     Rayfield:ModifyTheme({
-                        { "Accent", color },
-                        { "AccentDark", color:Lerp(Color3.new(0,0,0), 0.35) },
-                        { "AccentLight", color:Lerp(Color3.new(1,1,1), 0.35) },
+                        { "Accent", c },
+                        { "AccentDark", c:Lerp(Color3.new(0,0,0), 0.35) },
+                        { "AccentLight", c:Lerp(Color3.new(1,1,1), 0.35) },
                     })
                 end
             end)
@@ -108,7 +161,7 @@ local function applyTheme(themeName, customHex)
 end
 
 -- ============================================================
--- RESIZE ZA KRAWĘDŹ (bez góry)
+-- RESIZE ZA KRAWĘDŹ (bez góry) – brak widocznego uchwytu
 -- ============================================================
 local MIN_W, MIN_H = 480, 320
 local MAX_W, MAX_H = 1600, 1000
@@ -148,37 +201,48 @@ local function installEdgeResize()
     if not frame then return end
     resizeStripsInstalled = true
 
-    local thickness = 6
+    local stripThickness = 6
     local sides = {
-        { size = UDim2.new(0, thickness, 1, 0), pos = UDim2.new(0, 0, 0, 0), dirX = -1, dirY = 0 },
-        { size = UDim2.new(0, thickness, 1, 0), pos = UDim2.new(1, -thickness, 0, 0), dirX = 1, dirY = 0 },
-        { size = UDim2.new(1, 0, 0, thickness), pos = UDim2.new(0, 0, 1, -thickness), dirX = 0, dirY = 1 },
+        { name = "LeftEdge",  size = UDim2.new(0, stripThickness, 1, 0), pos = UDim2.new(0, 0, 0, 0), dirX = -1, dirY = 0 },
+        { name = "RightEdge", size = UDim2.new(0, stripThickness, 1, 0), pos = UDim2.new(1, -stripThickness, 0, 0), dirX = 1, dirY = 0 },
+        { name = "BottomEdge",size = UDim2.new(1, 0, 0, stripThickness), pos = UDim2.new(0, 0, 1, -stripThickness), dirX = 0, dirY = 1 },
     }
+
     for _, s in ipairs(sides) do
         local strip = Instance.new("Frame")
-        strip.Size = s.size; strip.Position = s.pos
-        strip.BackgroundTransparency = 1; strip.Active = true; strip.Parent = frame
-        local d, sm, ss
+        strip.Name = "KSG_" .. s.name
+        strip.Size = s.size
+        strip.Position = s.pos
+        strip.BackgroundTransparency = 1
+        strip.Active = true
+        strip.Parent = frame
+
+        local dragging = false
+        local startMouse, startSize
+
         strip.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                d = true; sm = input.Position; ss = frame.AbsoluteSize
+                dragging = true
+                startMouse = input.Position
+                startSize = frame.AbsoluteSize
             end
         end)
         UserInputService.InputChanged:Connect(function(input)
-            if d and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                local delta = input.Position - sm
-                applyWindowSize(ss.X + delta.X * s.dirX, ss.Y + delta.Y * s.dirY)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - startMouse
+                local newW = startSize.X + delta.X * s.dirX
+                local newH = startSize.Y + delta.Y * s.dirY
+                applyWindowSize(newW, newH)
             end
         end)
         UserInputService.InputEnded:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then d = false end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
         end)
     end
 end
 
--- ============================================================
--- BRANDING: „Rayfield UI” -> „Rafa”
--- ============================================================
 local function replaceBranding()
     local containers = { CoreGui, player:WaitForChild("PlayerGui") }
     for _, parent in ipairs(containers) do
@@ -525,7 +589,7 @@ local function applyConfig(cfg)
     updateSideDribble()
     updateBallTheme()
     applyNotificationBlock()
-    applyTheme(currentThemeName, currentCustomColor)
+    applyThemeToUI()
 
     if Rayfield.SetFlags then
         pcall(function()
@@ -572,6 +636,7 @@ local function applyConfig(cfg)
     end
 end
 
+-- odświeżanie tylko aktywnego slota
 local function refreshSlotDropdown()
     if slotDropdownRef then
         pcall(function() slotDropdownRef:SetValue(slotNames[selectedSlot]) end)
@@ -777,7 +842,7 @@ player.CharacterAdded:Connect(function(character)
 end)
 
 -- ============================================================
--- UI (Rayfield – bez zmian w wyglądzie)
+-- UI
 -- ============================================================
 local MiscTab = Window:CreateTab("Misc", "list")
 local Section = MiscTab:CreateSection("Ball TP")
@@ -1051,7 +1116,7 @@ SettingsTab:CreateDropdown({
     Callback = function(Options)
         currentThemeName = Options[1]
         currentCustomColor = ""
-        applyTheme(currentThemeName, "")
+        applyThemeToUI()
     end,
 })
 
@@ -1061,7 +1126,7 @@ SettingsTab:CreateInput({
     Callback = function(Text)
         if Text and Text ~= "" then
             currentCustomColor = Text
-            applyTheme(currentThemeName, Text)
+            applyThemeToUI()
         end
     end,
 })
@@ -1147,15 +1212,34 @@ task.defer(function()
     task.wait(0.5)
     replaceBranding()
     installEdgeResize()
-    applyTheme(currentThemeName, currentCustomColor)
+    applyThemeToUI()
 end)
 
 task.spawn(function()
     while true do
         task.wait(1)
         replaceBranding()
+        applyThemeToUI()
     end
 end)
+
+-- Nasłuch nowo dodanych elementów UI (przemalowanie na bieżąco)
+local function watchNewUI(parent)
+    parent.DescendantAdded:Connect(function(obj)
+        task.defer(function()
+            local p = currentPalette()
+            paintObject(obj, p)
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                pcall(function()
+                    if obj.Text:lower():find("rayfield") then obj.Text = "Rafa" end
+                    if obj.Text == "button" then obj.Text = "" end
+                end)
+            end
+        end)
+    end)
+end
+pcall(function() watchNewUI(CoreGui) end)
+pcall(function() watchNewUI(player:WaitForChild("PlayerGui")) end)
 
 -- ============================================================
 -- HEARTBEAT
